@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CallerStore } from "../src/store.js";
+import { greetingFor, callerContext } from "../src/prompts.js";
+import { sampleFacts } from "./helpers.js";
+
+test("letters expire after the TTL and only the newest three are kept", () => {
+  let t = 0;
+  const s = new CallerStore({ ttlHours: 1, now: () => t });
+  for (let i = 0; i < 4; i++) s.finishLetter("+1", s.startLetter("+1"), { facts: sampleFacts({ sender: `S${i}` }) });
+  assert.deepEqual(s.letters("+1").map((l) => l.facts.sender), ["S1", "S2", "S3"]);
+  t = 3600_001;
+  assert.equal(s.letters("+1").length, 0);
+});
+
+test("forget removes letters and call notes", () => {
+  const s = new CallerStore();
+  s.finishLetter("+1", s.startLetter("+1"), { facts: sampleFacts() });
+  s.recordCall("+1", "talked");
+  s.forget("+1");
+  assert.equal(s.letters("+1").length, 0);
+  assert.equal(s.profile("+1").calls, 0);
+});
+
+test("the greeting names the sender, admits a failed read, and welcomes returning callers", () => {
+  const s = new CallerStore();
+  assert.match(greetingFor({ letters: [], profile: s.profile("+1") }), /Text a photo/);
+  s.finishLetter("+1", s.startLetter("+1"), { facts: sampleFacts() });
+  assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /letter from City Electric/);
+  s.recordCall("+1", "x");
+  assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /welcome back/i);
+  s.finishLetter("+1", s.startLetter("+1"), { error: "blurry" });
+  assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /couldn't read/);
+});
+
+test("caller context carries unreadable parts and says when texting is unavailable", () => {
+  const s = new CallerStore();
+  s.finishLetter("+1", s.startLetter("+1"), { facts: sampleFacts({ readable: "partial", unreadable_parts: ["the amount due is blurred"] }) });
+  const ctx = callerContext({ letters: s.letters("+1"), profile: s.profile("+1"), greeting: "Hi", smsEnabled: false });
+  assert.match(ctx, /the amount due is blurred/);
+  assert.match(ctx, /do not offer to send a text/);
+});

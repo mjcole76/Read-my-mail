@@ -1,0 +1,31 @@
+{
+  "name": "read-my-mail",
+  "version": "0.1.0",
+  "description": "Text a photo of a letter, then call: a voice agent explains your mail.",
+  "main": "src/server.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node src/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mjcole76/read-my-mail.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/mjcole76/read-my-mail/issues"
+  },
+  "homepage": "https://github.com/mjcole76/read-my-mail#readme",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@fastify/formbody": "^9.0.2",
+    "@fastify/websocket": "^11.3.8",
+    "fastify": "^5.12.8",
+    "sharp": "^0.35.6",
+    "twilio": "^6.4.0",
+    "zod": "^4.6.7"
+  }
+}

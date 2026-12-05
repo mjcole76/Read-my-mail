@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CallSession } from "../src/conversation.js";
+import { CallerStore } from "../src/store.js";
+import { fakeClient, sampleFacts, testConfig } from "./helpers.js";
+
+function session({ streams, sms = null, config = testConfig() } = {}) {
+  const store = new CallerStore();
+  store.finishLetter("+1", store.startLetter("+1"), { facts: sampleFacts() });
+  const sent = [];
+  const client = fakeClient({ streams });
+  const s = new CallSession({ client, config, store, sms, phone: "+1", greeting: "Hi", send: (m) => sent.push(m), log: { error() {} } });
+  return { s, sent, client, store };
+}
+
+test("reply tokens stream to Twilio as they arrive, then a final marker", async () => {
+  const { s, sent, client } = session({ streams: [{ text: ["It's your ", "electric bill."] }] });
+  await s.onPrompt("What is this letter?");
+  assert.deepEqual(sent.map((m) => m.token), ["It's your ", "electric bill.", ""]);
+  assert.equal(sent.at(-1).last, true);
+  const req = client.calls.stream[0];
+  assert.equal(req.output_config.effort, "low");
+  assert.equal(req.fallbacks, "default");
+  assert.match(req.system[1].text, /City Electric/);
+  assert.deepEqual(req.messages, [{ role: "user", content: "What is this letter?" }]);
+});
+
+test("an interruption stops the reply and history keeps only what the caller heard", async () => {
+  const { s, sent } = session({ streams: [{ text: ["one ", "two ", "three ", "four"], delayMs: 15 }, { text: ["Sure."] }] });
+  const p = s.onPrompt("Read it all");
+  await new Promise((r) => setTimeout(r, 25));
+  s.onInterrupt("one");
+  await p;
+  assert.ok(!sent.some((m) => m.last), "no end-of-reply marker after an interruption");
+  assert.deepEqual(s.messages.at(-1), { role: "assistant", content: "one [interrupted]" });
+  await s.onPrompt("Just the amount");
+  assert.equal(s.messages.at(-1).content, "Sure.");
+});
+
+test("end_call says goodbye, then hangs up", async () => {
+  const { s, sent } = session({ streams: [{ text: ["Goodbye!"], tools: [{ name: "end_call" }] }, { text: [] }] });
+  await s.onPrompt("That's all, thanks");
+  assert.equal(sent.at(-1).type, "end");
+  assert.equal(s.ended, true);
+});
+
+test("forget_my_letters deletes the caller's letters", async () => {
+  const { s, store } = session({ streams: [{ tools: [{ name: "forget_my_letters" }] }, { text: ["Done, deleted."] }] });
+  await s.onPrompt("Please delete my letters");
+  assert.equal(store.letters("+1").length, 0);
+});
+
+test("the text tool is offered only when texting is enabled, and sends the message", async () => {
+  const off = session();
+  await off.s.onPrompt("hi");
+  assert.ok(!off.client.calls.stream[0].tools.some((t) => t.name === "send_summary_text"));
+
+  const texts = [];
+  const on = session({
+    config: testConfig({ smsRepliesEnabled: true }),
+    sms: async (to, body) => texts.push({ to, body }),
+    streams: [{ tools: [{ name: "send_summary_text", input: { message: "City Electric: $84.20 due Dec 20." } }] }, { text: ["Sent."] }],
+  });
+  await on.s.onPrompt("Text me that");
+  assert.deepEqual(texts, [{ to: "+1", body: "City Electric: $84.20 due Dec 20." }]);
+});
+
+test("closing a call leaves a note for next time", async () => {
+  const { s, store } = session({ streams: [{ text: ["Hello."] }] });
+  await s.onPrompt("hi");
+  s.close();
+  assert.equal(store.profile("+1").calls, 1);
+  assert.match(store.profile("+1").lastCall.summary, /City Electric/);
+});

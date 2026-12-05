@@ -1,0 +1,191 @@
+import Fastify from "fastify";
+import fastifyWs from "@fastify/websocket";
+import fastifyFormBody from "@fastify/formbody";
+import Anthropic from "@anthropic-ai/sdk";
+import { loadConfig } from "./config.js";
+import { CallerStore } from "./store.js";
+import { readLetter } from "./letter-reader.js";
+import { CallSession } from "./conversation.js";
+import { greetingFor } from "./prompts.js";
+import { isFromTwilio, fetchMedia, smsSender, xmlEscape } from "./twilio.js";
+
+const twiml = (inner = "") => `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
+
+export function buildApp({
+  config = loadConfig(),
+  client = new Anthropic(),
+  store = new CallerStore({ ttlHours: config.letterTtlHours }),
+  sms = smsSender(config),
+  getMedia = (url) => fetchMedia(config, url),
+  logger = true,
+} = {}) {
+  const app = Fastify({ logger, bodyLimit: 15 * 1024 * 1024 });
+  app.register(fastifyFormBody);
+  app.register(fastifyWs);
+
+  const pending = new Map(); // phone -> promise of the letter being read
+  const greetings = new Map(); // callSid -> greeting already spoken
+
+  /** Reads a texted photo in the background; the caller can phone in while it runs. */
+  function startReading(phone, mediaUrl) {
+    const id = store.startLetter(phone);
+    const job = (async () => {
+      try {
+        const bytes = await getMedia(mediaUrl);
+        const facts = await readLetter(client, bytes, { model: config.model, effort: config.readEffort });
+        store.finishLetter(phone, id, { facts });
+        return facts;
+      } catch (err) {
+        app.log.warn({ err: err?.message }, "letter read failed");
+        store.finishLetter(phone, id, { error: "the photo could not be read" });
+        return null;
+      } finally {
+        if (pending.get(phone) === job) pending.delete(phone);
+      }
+    })();
+    pending.set(phone, job);
+    return job;
+  }
+
+  const waitFor = (phone, ms = 20000) => {
+    const job = pending.get(phone);
+    return job ? Promise.race([job, new Promise((r) => setTimeout(r, ms))]) : Promise.resolve();
+  };
+
+  const wsUrl = (req) => {
+    const host = config.publicBaseUrl ? new URL(config.publicBaseUrl).host : req.headers.host;
+    return `wss://${host}/ws`;
+  };
+
+  app.get("/health", async () => ({ ok: true }));
+
+  // Incoming call: greet the caller and hand the call to Conversation Relay.
+  app.post("/voice", async (req, reply) => {
+    if (!isFromTwilio(config, req)) return reply.code(403).send("forbidden");
+    const phone = req.body?.From || "unknown";
+    const greeting = greetingFor({ letters: store.letters(phone), profile: store.profile(phone) });
+    if (req.body?.CallSid) greetings.set(req.body.CallSid, greeting);
+    const attrs = [
+      `url="${xmlEscape(wsUrl(req))}"`,
+      `welcomeGreeting="${xmlEscape(greeting)}"`,
+      config.ttsProvider ? `ttsProvider="${xmlEscape(config.ttsProvider)}"` : "",
+      config.voice ? `voice="${xmlEscape(config.voice)}"` : "",
+    ].filter(Boolean).join(" ");
+    reply.type("text/xml").send(
+      twiml(`<Connect><ConversationRelay ${attrs}><Parameter name="caller" value="${xmlEscape(phone)}"/></ConversationRelay></Connect>`),
+    );
+  });
+
+  // Incoming text: a photo of a letter, or a plain message.
+  app.post("/sms", async (req, reply) => {
+    if (!isFromTwilio(config, req)) return reply.code(403).send("forbidden");
+    const phone = req.body?.From || "unknown";
+    const n = Number(req.body?.NumMedia || 0);
+    const images = [];
+    for (let i = 0; i < n; i++) {
+      if (String(req.body[`MediaContentType${i}`] || "").startsWith("image/")) images.push(req.body[`MediaUrl${i}`]);
+    }
+    let answer;
+    if (images.length) {
+      for (const url of images) startReading(phone, url);
+      answer = images.length > 1
+        ? `Got ${images.length} photos. I'm reading them now. Call this number in a minute and I'll go through them with you.`
+        : "Got your letter. I'm reading it now. Call this number in a minute and I'll go through it with you.";
+    } else if (/\b(forget|delete)\b/i.test(req.body?.Body || "")) {
+      store.forget(phone);
+      answer = "Done. I've deleted your letters and notes.";
+    } else {
+      answer = "Hi, this is Read My Mail. Text a photo of a letter to this number, then call it, and I'll explain the letter.";
+    }
+    reply.type("text/xml").send(twiml(config.smsRepliesEnabled ? `<Message>${xmlEscape(answer)}</Message>` : ""));
+  });
+
+  // Conversation Relay: Twilio sends what the caller says as text; we stream the reply back.
+  app.register(async (scope) => {
+    scope.get("/ws", { websocket: true }, (socket) => {
+      let session = null;
+      const send = (obj) => {
+        if (socket.readyState === 1) socket.send(JSON.stringify(obj));
+      };
+      socket.on("message", async (raw) => {
+        let msg;
+        try {
+          msg = JSON.parse(raw);
+        } catch {
+          return;
+        }
+        if (msg.type === "setup") {
+          const phone = msg.customParameters?.caller || msg.from || "unknown";
+          const greeting = greetings.get(msg.callSid) ||
+            greetingFor({ letters: store.letters(phone), profile: store.profile(phone) });
+          greetings.delete(msg.callSid);
+          session = new CallSession({
+            client, config, store, sms, phone, greeting, send, log: app.log,
+            waitForLetter: () => waitFor(phone),
+          });
+        } else if (msg.type === "prompt" && session) {
+          await session.onPrompt(msg.voicePrompt);
+        } else if (msg.type === "interrupt" && session) {
+          session.onInterrupt(msg.utteranceUntilInterrupt);
+        } else if (msg.type === "error") {
+          app.log.warn({ description: msg.description }, "conversation relay error");
+        }
+      });
+      socket.on("close", () => session?.close());
+    });
+  });
+
+  // Test endpoints for the deployed app, off unless DEV_TOKEN is set. They exercise the real
+  // Claude calls without a phone: read a photo, or play a call as text.
+  if (config.devToken) {
+    const authorized = (req) => req.headers["x-dev-token"] === config.devToken;
+    app.post("/dev/read", async (req, reply) => {
+      if (!authorized(req)) return reply.code(403).send("forbidden");
+      const phone = req.body?.phone || "+10000000000";
+      const id = store.startLetter(phone);
+      try {
+        const facts = await readLetter(client, Buffer.from(req.body.imageBase64, "base64"), { model: config.model, effort: config.readEffort });
+        store.finishLetter(phone, id, { facts });
+        return { facts };
+      } catch (err) {
+        store.finishLetter(phone, id, { error: err.message });
+        return reply.code(422).send({ error: err.message });
+      }
+    });
+    app.post("/dev/call", async (req, reply) => {
+      if (!authorized(req)) return reply.code(403).send("forbidden");
+      const phone = req.body?.phone || "+10000000000";
+      const greeting = greetingFor({ letters: store.letters(phone), profile: store.profile(phone) });
+      const transcript = [{ agent: greeting }];
+      let buf = "";
+      const session = new CallSession({
+        client, config, store, sms: null, phone, greeting, log: app.log,
+        send: (m) => {
+          if (m.type === "text") buf += m.token;
+          if (m.type === "end") transcript.push({ event: "hung up" });
+        },
+      });
+      for (const line of req.body?.say || []) {
+        transcript.push({ caller: line });
+        const started = Date.now();
+        await session.onPrompt(line);
+        transcript.push({ agent: buf, ms: Date.now() - started });
+        buf = "";
+        if (session.ended) break;
+      }
+      session.close();
+      return { transcript };
+    });
+  }
+
+  return app;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const config = loadConfig();
+  const app = buildApp({ config });
+  app.listen({ port: config.port, host: "0.0.0.0" }).catch((err) => {
+    app.log.error(err);
+    process.exit(1);
+  });
+}

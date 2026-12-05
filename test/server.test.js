@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import twilio from "twilio";
+import sharp from "sharp";
+import { buildApp } from "../src/server.js";
+import { CallerStore } from "../src/store.js";
+import { fakeClient, sampleFacts, testConfig } from "./helpers.js";
+
+const form = (o) => new URLSearchParams(o).toString();
+const formHeaders = { "content-type": "application/x-www-form-urlencoded" };
+
+test("an incoming call is greeted and handed to Conversation Relay over wss", async () => {
+  const store = new CallerStore();
+  store.finishLetter("+15551234567", store.startLetter("+15551234567"), { facts: sampleFacts({ sender: "Smith & Sons" }) });
+  const app = buildApp({ config: testConfig(), client: fakeClient(), store, logger: false });
+  const res = await app.inject({ method: "POST", url: "/voice", headers: formHeaders, payload: form({ From: "+15551234567", CallSid: "CA1" }) });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.body, /<ConversationRelay url="wss:\/\/rmm\.example\.com\/ws"/);
+  assert.match(res.body, /welcomeGreeting="[^"]*Smith &amp; Sons/);
+  assert.match(res.body, /<Parameter name="caller" value="\+15551234567"\/>/);
+});
+
+test("webhooks without a valid Twilio signature are refused; signed ones pass", async () => {
+  const config = testConfig({ validateSignatures: true });
+  const app = buildApp({ config, client: fakeClient(), logger: false });
+  const params = { From: "+1555", CallSid: "CA2" };
+  const bad = await app.inject({ method: "POST", url: "/voice", headers: formHeaders, payload: form(params) });
+  assert.equal(bad.statusCode, 403);
+  const signature = twilio.getExpectedTwilioSignature("secret", "https://rmm.example.com/voice", params);
+  const good = await app.inject({ method: "POST", url: "/voice", headers: { ...formHeaders, "x-twilio-signature": signature }, payload: form(params) });
+  assert.equal(good.statusCode, 200);
+});
+
+test("a texted photo is read in the background and becomes the caller's letter", async () => {
+  const facts = sampleFacts({ sender: "County Tax Office" });
+  const client = fakeClient({ created: [{ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(facts) }] }] });
+  const store = new CallerStore();
+  const image = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#fff" } }).jpeg().toBuffer();
+  const app = buildApp({ config: testConfig(), client, store, getMedia: async () => image, logger: false });
+  const res = await app.inject({
+    method: "POST", url: "/sms", headers: formHeaders,
+    payload: form({ From: "+1777", NumMedia: "1", MediaUrl0: "https://api.twilio.com/m/1", MediaContentType0: "image/jpeg" }),
+  });
+  assert.equal(res.statusCode, 200);
+  assert.doesNotMatch(res.body, /<Message>/, "no text reply while texting is off");
+  for (let i = 0; i < 50 && store.latestLetter("+1777")?.status !== "ready"; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(store.latestLetter("+1777").facts.sender, "County Tax Office");
+});
+
+test("a live call: setup, the caller speaks, the reply streams back over the socket", async () => {
+  const app = buildApp({ config: testConfig(), client: fakeClient({ streams: [{ text: ["Hello ", "there."] }] }), logger: false });
+  await app.ready();
+  const ws = await app.injectWS("/ws");
+  const got = [];
+  const done = new Promise((resolve) => ws.on("message", (d) => {
+    const m = JSON.parse(d);
+    got.push(m);
+    if (m.last) resolve();
+  }));
+  ws.send(JSON.stringify({ type: "setup", callSid: "CA9", from: "+1888", customParameters: { caller: "+1888" } }));
+  ws.send(JSON.stringify({ type: "prompt", voicePrompt: "Hi" }));
+  await done;
+  assert.deepEqual(got.map((m) => m.token).join(""), "Hello there.");
+  ws.terminate();
+  await app.close();
+});
