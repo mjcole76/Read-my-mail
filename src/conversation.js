@@ -144,6 +144,7 @@ export class CallSession {
           results.push({ type: "tool_result", tool_use_id: t.id, content, ...(isError ? { is_error: true } : {}) });
         }
         this.messages.push({ role: "user", content: results });
+        if (endAfter) break; // the goodbye was already spoken; anything generated now would be talking to no one
       }
     } catch (err) {
       if (turn.aborted || err instanceof Anthropic.APIUserAbortError) return;

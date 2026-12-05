@@ -37,11 +37,13 @@ test("an interruption stops the reply and history keeps only what the caller hea
   assert.equal(s.messages.at(-1).content, "Sure.");
 });
 
-test("end_call says goodbye, then hangs up", async () => {
-  const { s, sent } = session({ streams: [{ text: ["Goodbye!"], tools: [{ name: "end_call" }] }, { text: [] }] });
+test("end_call says goodbye, then hangs up without generating anything more", async () => {
+  const { s, sent, client } = session({ streams: [{ text: ["Goodbye!"], tools: [{ name: "end_call" }] }, { text: ["I ended the call."] }] });
   await s.onPrompt("That's all, thanks");
   assert.equal(sent.at(-1).type, "end");
   assert.equal(s.ended, true);
+  assert.equal(client.calls.stream.length, 1, "no second request after the goodbye");
+  assert.ok(!sent.some((m) => m.token === "I ended the call."));
 });
 
 test("forget_my_letters deletes the caller's letters", async () => {

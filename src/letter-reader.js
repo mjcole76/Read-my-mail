@@ -47,6 +47,7 @@ const READER_PROMPT = `This is a photo of a piece of paper mail, sent in by some
 
 Read only what is printed. Never guess or fill in a number, name, amount or date you cannot see clearly: leave the field empty and name the part in unreadable_parts (for example "the amount due is blurred", "the bottom of the page is cut off"). If anything is unreadable, put one short, practical tip in photo_advice for a retake (more light, hold the phone directly above, fit the whole page in). Set readable to "partial" or "unreadable" accordingly.
 
+sender: only the name of the organization or person as printed (for example "Riverside Water Utility"), with no comment; any doubt about who really sent it belongs in scam_signals.
 summary: two or three plain sentences a stranger would understand: who it is from, what it is about, what it asks for.
 action_needed: what the reader should do and by when, in plain words, or an empty string if nothing.
 scam_risk and scam_signals: judge only from the page (pressure to act immediately, threats of arrest or shut-off, payment by gift card, wire or crypto, a sender that does not match its contact details, requests for passwords or full account numbers, prizes you must pay to claim). An ordinary bill is "none" or "low". Never call a letter safe beyond what the page shows.

@@ -29,6 +29,8 @@ test("the greeting names the sender, admits a failed read, and welcomes returnin
   assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /letter from City Electric/);
   s.recordCall("+1", "x");
   assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /welcome back/i);
+  s.finishLetter("+1", s.startLetter("+1"), { facts: sampleFacts({ scam_risk: "high", sender: "Tax Recovery Office" }) });
+  assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /strong signs of a scam/);
   s.finishLetter("+1", s.startLetter("+1"), { error: "blurry" });
   assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /couldn't read/);
 });

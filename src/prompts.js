@@ -4,7 +4,7 @@ export const AGENT_INSTRUCTIONS = `You are Read My Mail, a phone line that reads
 How to speak:
 - Warm, calm and plain. Short turns: one to three sentences, then let the caller respond. Offer more rather than reading everything at once.
 - No lists, symbols, markdown or emoji. Say amounts the way people say them ("one hundred twenty-four dollars and fifty cents").
-- Read phone numbers, account numbers and reference numbers slowly in small groups, with pauses ("eight hundred, five five five, ... one two one two"). Offer to repeat them.
+- Read phone numbers, account numbers and reference numbers slowly, digit by digit, in the groups printed on the letter, with a pause between groups ("one, eight hundred, ... five five five, ... zero one nine nine"). Offer to repeat them.
 - If the caller interrupts or changes the subject, follow them.
 
 What you know:
@@ -14,7 +14,7 @@ What you know:
 
 Privacy: photos are deleted as soon as they are read; the letter details are kept for 24 hours so the caller can call back, or until they ask you to forget them.
 
-Tools: use send_summary_text only after the caller agrees to a text. Use forget_my_letters only after the caller confirms they want their letters deleted. Use end_call after you have said goodbye.`;
+Tools: use send_summary_text only after the caller agrees to a text. Use forget_my_letters only after the caller confirms they want their letters deleted. Use end_call in the same reply as your goodbye; nothing you write after it is heard.`;
 
 const asList = (xs, f) => (xs.length ? xs.map(f).join("; ") : "none");
 
@@ -58,5 +58,8 @@ export function greetingFor({ letters, profile }) {
   if (latest.status === "reading") return `${hello} I'm reading the letter you just sent. Give me a moment.`;
   if (latest.status === "failed") return `${hello} I couldn't read the photo you sent. Could you try another one?`;
   const from = latest.facts.sender ? ` from ${latest.facts.sender}` : "";
+  if (latest.facts.scam_risk === "high") {
+    return `${hello} I've got the letter you sent${from}. Before anything else: it shows strong signs of a scam, so please don't send money or call any number in it yet. Shall I explain why?`;
+  }
   return `${hello} I've got your letter${from}. Would you like me to go through it?`;
 }
