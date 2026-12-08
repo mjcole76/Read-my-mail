@@ -60,6 +60,10 @@ Set `DEV_TOKEN` to enable two endpoints that make the real Claude calls:
 
 Send the token in the `x-dev-token` header.
 
+`eval/run.sh <url>` runs the messy-photo check: eleven realistic bad photos (tilted, dim, a thumb over
+the amount, cut off, blurry, tiny, upside down, creased) of two fictional letters, scored so that a wrong
+or invented number, or a missed scam, counts as a failure.
+
 ## Environment variables
 
 See `.env.example`. US text replies require A2P 10DLC registration, so `SMS_REPLIES_ENABLED` stays

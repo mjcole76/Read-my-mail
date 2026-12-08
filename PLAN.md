@@ -30,7 +30,7 @@ uncertainty as the differentiator.
 
 | Week | Dates | Goal | Status |
 |---|---|---|---|
-| 1 | Dec 5 to 13 | Repo, server, letter reader, call session, tests; Twilio account and $25 credit; text registration started | Code done; accounts in progress |
+| 1 | Dec 5 to 13 | Repo, server, letter reader, call session, tests; Twilio account and $25 credit; text registration started | Code done and deployed. Real Claude checked on Render: clean bill and scam letter read correctly; practice calls 2 to 3 s per reply; 11 messy photos with zero wrong or invented numbers (`eval/`). $25 credit approved, arriving by Dec 11 |
 | 2 | Dec 14 to 20 | Deploy to Render; first real call; read real letters through /dev/read; tune the reader | |
 | 3 | Dec 21 to 27 | The conversation: explanations, slow read-backs, honesty, memory, interruptions; latency | |
 | 4 | Dec 28 to Jan 3 | Scam checks, summary text (if registered), deletion, maybe Spanish | |
