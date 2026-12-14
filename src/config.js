@@ -9,6 +9,7 @@ export function loadConfig(env = process.env) {
     port: Number(env.PORT || 8080),
     publicBaseUrl, // e.g. https://read-my-mail.onrender.com (Twilio needs it for signatures and the WebSocket URL)
     model: env.CLAUDE_MODEL || "claude-opus-5-5",
+    callModel: env.CALL_MODEL || "", // model for live-call replies; empty = same as CLAUDE_MODEL
     // Effort for the live call: low keeps the first spoken word quick. Reading letters uses high.
     callEffort: env.CALL_EFFORT || "low",
     readEffort: env.READ_EFFORT || "high",
@@ -21,6 +22,12 @@ export function loadConfig(env = process.env) {
     smsRepliesEnabled: bool(env.SMS_REPLIES_ENABLED, false),
     ttsProvider: env.TTS_PROVIDER || "", // empty = Conversation Relay default
     voice: env.TTS_VOICE || "",
+    // Conversation Relay barge-in settings. Twilio's defaults (sensitivity "high", no backchannel or
+    // echo filtering) let background noise, "uh-huh", or the agent's own voice on a speakerphone
+    // stop the reply mid-sentence with nothing to answer.
+    interruptSensitivity: env.INTERRUPT_SENSITIVITY || "medium",
+    ignoreBackchannel: bool(env.IGNORE_BACKCHANNEL, true),
+    echoPromptFiltering: bool(env.ECHO_PROMPT_FILTERING, true),
     letterTtlHours: Number(env.LETTER_TTL_HOURS || 24),
     devToken: env.DEV_TOKEN || "", // enables /dev/* test endpoints when set
   };

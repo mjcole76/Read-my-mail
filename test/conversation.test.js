@@ -74,3 +74,20 @@ test("closing a call leaves a note for next time", async () => {
   assert.equal(store.profile("+1").calls, 1);
   assert.match(store.profile("+1").lastCall.summary, /City Electric/);
 });
+
+test("the call log records what was said, first-word timing and why a reply stopped", async () => {
+  const { EventLog } = await import("../src/events.js");
+  const events = new EventLog();
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [{ text: ["one ", "two ", "three"], delayMs: 15 }, { text: ["Yes, I'm here."] }] });
+  const s = new CallSession({ client, config: testConfig(), store, sms: null, phone: "+15551234567", greeting: "Hi", send() {}, log: { error() {} }, events, callId: "CA1" });
+  const p = s.onPrompt("Read it");
+  await new Promise((r) => setTimeout(r, 25));
+  s.onInterrupt("one", { durationUntilInterruptMs: 400 });
+  await p;
+  await s.onPrompt("Are you there?");
+  const types = events.list({ call: "CA1" }).map((e) => e.type);
+  assert.deepEqual(types, ["caller said", "first words", "interrupted", "reply stopped", "caller said", "first words", "reply done"]);
+  assert.equal(events.list().find((e) => e.type === "interrupted").durationUntilInterruptMs, 400);
+  assert.equal(EventLog.mask("+15551234567"), "…4567");
+});

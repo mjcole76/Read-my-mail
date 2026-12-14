@@ -9,6 +9,7 @@ import { CallSession } from "./conversation.js";
 import { greetingFor } from "./prompts.js";
 import { isFromTwilio, fetchMedia, smsSender, xmlEscape } from "./twilio.js";
 import { sitePage, privacyPage, termsPage } from "./site.js";
+import { EventLog } from "./events.js";
 
 const twiml = (inner = "") => `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 
@@ -19,6 +20,7 @@ export function buildApp({
   sms = smsSender(config),
   getMedia = (url) => fetchMedia(config, url),
   logger = true,
+  events = new EventLog(),
 } = {}) {
   const app = Fastify({ logger, bodyLimit: 15 * 1024 * 1024 });
   app.register(fastifyFormBody);
@@ -76,6 +78,9 @@ export function buildApp({
       `welcomeGreeting="${xmlEscape(greeting)}"`,
       config.ttsProvider ? `ttsProvider="${xmlEscape(config.ttsProvider)}"` : "",
       config.voice ? `voice="${xmlEscape(config.voice)}"` : "",
+      config.interruptSensitivity ? `interruptSensitivity="${xmlEscape(config.interruptSensitivity)}"` : "",
+      `ignoreBackchannel="${config.ignoreBackchannel ? "true" : "false"}"`,
+      `echoPromptFiltering="${config.echoPromptFiltering ? "true" : "false"}"`,
     ].filter(Boolean).join(" ");
     reply.type("text/xml").send(
       twiml(`<Connect><ConversationRelay ${attrs}><Parameter name="caller" value="${xmlEscape(phone)}"/></ConversationRelay></Connect>`),
@@ -110,6 +115,7 @@ export function buildApp({
   app.register(async (scope) => {
     scope.get("/ws", { websocket: true }, (socket) => {
       let session = null;
+      let callId = "unknown";
       const send = (obj) => {
         if (socket.readyState === 1) socket.send(JSON.stringify(obj));
       };
@@ -122,22 +128,31 @@ export function buildApp({
         }
         if (msg.type === "setup") {
           const phone = msg.customParameters?.caller || msg.from || "unknown";
+          callId = msg.callSid || `call-${Date.now()}`;
+          events.add(callId, "call started", { caller: EventLog.mask(phone), letters: store.letters(phone).map((l) => l.status) });
           const greeting = greetings.get(msg.callSid) ||
             greetingFor({ letters: store.letters(phone), profile: store.profile(phone) });
           greetings.delete(msg.callSid);
           session = new CallSession({
-            client, config, store, sms, phone, greeting, send, log: app.log,
+            client, config, store, sms, phone, greeting, send, log: app.log, events, callId,
             waitForLetter: () => waitFor(phone),
           });
         } else if (msg.type === "prompt" && session) {
           await session.onPrompt(msg.voicePrompt);
         } else if (msg.type === "interrupt" && session) {
-          session.onInterrupt(msg.utteranceUntilInterrupt);
+          const { type, utteranceUntilInterrupt, ...info } = msg;
+          session.onInterrupt(utteranceUntilInterrupt, info);
         } else if (msg.type === "error") {
+          events.add(callId, "relay error", { description: msg.description ?? null });
           app.log.warn({ description: msg.description }, "conversation relay error");
+        } else if (msg.type !== "prompt") {
+          events.add(callId, "relay message", { messageType: msg.type });
         }
       });
-      socket.on("close", () => session?.close());
+      socket.on("close", () => {
+        events.add(callId, "socket closed");
+        session?.close();
+      });
     });
   });
 
@@ -158,24 +173,32 @@ export function buildApp({
         return reply.code(422).send({ error: err.message });
       }
     });
+    app.get("/dev/events", async (req, reply) => {
+      if (!authorized(req)) return reply.code(403).send("forbidden");
+      return { events: events.list({ call: req.query?.call }) };
+    });
     app.post("/dev/call", async (req, reply) => {
       if (!authorized(req)) return reply.code(403).send("forbidden");
       const phone = req.body?.phone || "+10000000000";
       const greeting = greetingFor({ letters: store.letters(phone), profile: store.profile(phone) });
       const transcript = [{ agent: greeting }];
       let buf = "";
+      let first = null;
+      let started = 0;
       const session = new CallSession({
         client, config, store, sms: null, phone, greeting, log: app.log,
         send: (m) => {
+          if (m.type === "text" && m.token && first === null) first = Date.now() - started;
           if (m.type === "text") buf += m.token;
           if (m.type === "end") transcript.push({ event: "hung up" });
         },
       });
       for (const line of req.body?.say || []) {
         transcript.push({ caller: line });
-        const started = Date.now();
+        started = Date.now();
+        first = null;
         await session.onPrompt(line);
-        transcript.push({ agent: buf, ms: Date.now() - started });
+        transcript.push({ agent: buf, ms: Date.now() - started, firstWordsMs: first });
         buf = "";
         if (session.ended) break;
       }

@@ -73,7 +73,7 @@ export function privacyPage() {
   <li><strong>Photos are never stored.</strong> Each photo is read once and discarded.</li>
   <li>The details read from a letter (sender, amounts, dates, numbers, text) and a one-line note about your last call are kept in server memory for up to 24 hours so you can call back, then deleted.</li>
   <li>Say "forget my letters" on a call, or text DELETE, to remove them immediately.</li>
-  <li>Calls are not recorded by Read My Mail.</li>
+  <li>Calls are not recorded by Read My Mail. For troubleshooting, a short text log of recent calls (what was said, and how long replies took, with phone numbers shortened to the last four digits) is kept in server memory for up to 24 hours, then discarded.</li>
 </ul>
 <h2>Who processes your information</h2>
 <ul>

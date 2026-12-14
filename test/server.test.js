@@ -18,6 +18,9 @@ test("an incoming call is greeted and handed to Conversation Relay over wss", as
   assert.match(res.body, /<ConversationRelay url="wss:\/\/rmm\.example\.com\/ws"/);
   assert.match(res.body, /welcomeGreeting="[^"]*Smith &amp; Sons/);
   assert.match(res.body, /<Parameter name="caller" value="\+15551234567"\/>/);
+  assert.match(res.body, /interruptSensitivity="medium"/);
+  assert.match(res.body, /ignoreBackchannel="true"/);
+  assert.match(res.body, /echoPromptFiltering="true"/);
 });
 
 test("webhooks without a valid Twilio signature are refused; signed ones pass", async () => {

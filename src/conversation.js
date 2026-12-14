@@ -48,8 +48,8 @@ function toolDefs({ smsEnabled }) {
  * the text the caller actually heard, so an interruption truncates them to what was spoken.
  */
 export class CallSession {
-  constructor({ client, config, store, sms, phone, greeting, waitForLetter = async () => {}, send, log = console }) {
-    Object.assign(this, { client, config, store, sms, phone, greeting, waitForLetter, send, log });
+  constructor({ client, config, store, sms, phone, greeting, waitForLetter = async () => {}, send, log = console, events = null, callId = "call" }) {
+    Object.assign(this, { client, config, store, sms, phone, greeting, waitForLetter, send, log, events, callId });
     this.messages = [];
     this.current = null; // { stream, spoken }
     this.ended = false;
@@ -69,18 +69,24 @@ export class CallSession {
     ];
   }
 
+  #event(type, data) {
+    this.events?.add(this.callId, type, data);
+  }
+
   async onPrompt(text) {
     if (this.ended || !text?.trim()) return;
-    this.abortCurrent();
+    this.#event("caller said", { text });
+    this.abortCurrent("caller spoke again before the reply finished");
     await this.waitForLetter(); // a letter texted moments ago may still be being read
     this.messages.push({ role: "user", content: text });
     await this.#runTurn();
   }
 
   /** Twilio reports how much of our reply the caller heard before talking over it. */
-  onInterrupt(heard) {
+  onInterrupt(heard, info = {}) {
     const cur = this.current;
-    this.abortCurrent();
+    this.#event("interrupted", { heard: heard ?? null, replyInProgress: Boolean(cur), ...info });
+    this.abortCurrent("interrupted");
     const last = this.messages[this.messages.length - 1];
     const spoken = typeof heard === "string" ? heard : cur?.spoken ?? "";
     if (last?.role === "assistant" && typeof last.content === "string") {
@@ -90,8 +96,9 @@ export class CallSession {
     }
   }
 
-  abortCurrent() {
+  abortCurrent(reason = "stopped") {
     if (this.current) {
+      this.#event("reply stopped", { reason, spokenSoFar: this.current.spoken.length });
       this.current.aborted = true;
       this.current.stream?.abort();
       this.current = null;
@@ -99,13 +106,13 @@ export class CallSession {
   }
 
   async #runTurn() {
-    const turn = { stream: null, spoken: "", aborted: false };
+    const turn = { stream: null, spoken: "", aborted: false, started: Date.now(), firstTokenMs: null };
     this.current = turn;
     let endAfter = false;
     try {
       for (let step = 0; step < 4; step++) {
         const stream = this.client.beta.messages.stream({
-          model: this.config.model,
+          model: this.config.callModel || this.config.model,
           max_tokens: 16000,
           betas: [FALLBACK_BETA],
           fallbacks: "default",
@@ -119,6 +126,10 @@ export class CallSession {
         let stepText = "";
         stream.on("text", (delta) => {
           if (turn.aborted) return;
+          if (turn.firstTokenMs === null) {
+            turn.firstTokenMs = Date.now() - turn.started;
+            this.#event("first words", { ms: turn.firstTokenMs, model: this.config.callModel || this.config.model });
+          }
           stepText += delta;
           turn.spoken += delta;
           this.send({ type: "text", token: delta, last: false });
@@ -130,6 +141,7 @@ export class CallSession {
           break;
         }
         const toolUses = message.content.filter((b) => b.type === "tool_use");
+        if (toolUses.length) this.#event("tools", { names: toolUses.map((t) => t.name) });
         if (!toolUses.length || message.stop_reason === "max_tokens") {
           // Keep the turn as the words the caller heard; thinking is not replayed between turns.
           this.messages.push({ role: "assistant", content: stepText || "(no reply)" });
@@ -149,11 +161,13 @@ export class CallSession {
     } catch (err) {
       if (turn.aborted || err instanceof Anthropic.APIUserAbortError) return;
       this.log.error?.("call turn failed", err?.status ?? "", err?.message);
+      this.#event("error", { status: err?.status ?? null, message: String(err?.message || err).slice(0, 300) });
       this.#say(turn, "Sorry, I lost my train of thought for a second. Could you say that again?");
     } finally {
       if (this.current === turn) this.current = null;
     }
     if (turn.aborted) return;
+    this.#event("reply done", { ms: Date.now() - turn.started, firstWordsMs: turn.firstTokenMs, text: turn.spoken });
     this.send({ type: "text", token: "", last: true });
     if (endAfter) this.end("caller finished");
   }
@@ -191,7 +205,8 @@ export class CallSession {
   end(reason) {
     if (this.ended) return;
     this.ended = true;
-    this.abortCurrent();
+    this.#event("hung up", { reason });
+    this.abortCurrent("call ended");
     this.send({ type: "end", handoffData: JSON.stringify({ reason }) });
     this.close();
   }
