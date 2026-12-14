@@ -64,3 +64,11 @@ test("a live call: setup, the caller speaks, the reply streams back over the soc
   ws.terminate();
   await app.close();
 });
+
+test("the public page explains the service, texting opt-out and privacy, with the number", async () => {
+  const app = buildApp({ config: testConfig({ twilioNumber: "+18777534934" }), client: fakeClient(), logger: false });
+  const res = await app.inject({ method: "GET", url: "/" });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers["content-type"], /text\/html/);
+  for (const phrase of ["1-877-753-4934", "reply STOP", "HELP", "never stored", "Message and data rates may apply"]) assert.ok(res.body.includes(phrase), phrase);
+});

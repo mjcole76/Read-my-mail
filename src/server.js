@@ -8,6 +8,7 @@ import { readLetter } from "./letter-reader.js";
 import { CallSession } from "./conversation.js";
 import { greetingFor } from "./prompts.js";
 import { isFromTwilio, fetchMedia, smsSender, xmlEscape } from "./twilio.js";
+import { sitePage } from "./site.js";
 
 const twiml = (inner = "") => `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 
@@ -58,6 +59,9 @@ export function buildApp({
   };
 
   app.get("/health", async () => ({ ok: true }));
+
+  const phoneDisplay = config.twilioNumber.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "1-$1-$2-$3");
+  app.get("/", async (req, reply) => reply.type("text/html; charset=utf-8").send(sitePage({ phoneDisplay })));
 
   // Incoming call: greet the caller and hand the call to Conversation Relay.
   app.post("/voice", async (req, reply) => {
