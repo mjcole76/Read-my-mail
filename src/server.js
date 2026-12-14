@@ -8,7 +8,7 @@ import { readLetter } from "./letter-reader.js";
 import { CallSession } from "./conversation.js";
 import { greetingFor } from "./prompts.js";
 import { isFromTwilio, fetchMedia, smsSender, xmlEscape } from "./twilio.js";
-import { sitePage } from "./site.js";
+import { sitePage, privacyPage, termsPage } from "./site.js";
 
 const twiml = (inner = "") => `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 
@@ -62,6 +62,8 @@ export function buildApp({
 
   const phoneDisplay = config.twilioNumber.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "1-$1-$2-$3");
   app.get("/", async (req, reply) => reply.type("text/html; charset=utf-8").send(sitePage({ phoneDisplay })));
+  app.get("/privacy", async (req, reply) => reply.type("text/html; charset=utf-8").send(privacyPage()));
+  app.get("/terms", async (req, reply) => reply.type("text/html; charset=utf-8").send(termsPage({ phoneDisplay })));
 
   // Incoming call: greet the caller and hand the call to Conversation Relay.
   app.post("/voice", async (req, reply) => {
@@ -94,7 +96,7 @@ export function buildApp({
       for (const url of images) startReading(phone, url);
       answer = images.length > 1
         ? `Read My Mail: Got ${images.length} photos. I'm reading them now. Call this number in a minute and I'll go through them with you. Reply STOP to opt out.`
-        : "Read My Mail: Got your letter. I'm reading it now. Call this number in a minute and I'll go through it with you. Reply STOP to opt out.";
+        : "Read My Mail: Got your letter. I'm reading it now. Call this number in a minute and I'll go through it with you. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.";
     } else if (/\b(forget|delete)\b/i.test(req.body?.Body || "")) {
       store.forget(phone);
       answer = "Read My Mail: Done. I've deleted your letters and notes.";

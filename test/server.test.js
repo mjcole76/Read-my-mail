@@ -72,3 +72,13 @@ test("the public page explains the service, texting opt-out and privacy, with th
   assert.match(res.headers["content-type"], /text\/html/);
   for (const phrase of ["1-877-753-4934", "reply STOP", "HELP", "never stored", "Message and data rates may apply"]) assert.ok(res.body.includes(phrase), phrase);
 });
+
+test("privacy and terms pages exist and carry the texting terms", async () => {
+  const app = buildApp({ config: testConfig({ twilioNumber: "+18777534934" }), client: fakeClient(), logger: false });
+  const privacy = await app.inject({ method: "GET", url: "/privacy" });
+  assert.equal(privacy.statusCode, 200);
+  assert.match(privacy.body, /never shared with third parties/);
+  const terms = await app.inject({ method: "GET", url: "/terms" });
+  assert.equal(terms.statusCode, 200);
+  for (const phrase of ["1-877-753-4934", "reply STOP", "Message and data rates may apply", "Not advice"]) assert.ok(terms.body.includes(phrase), phrase);
+});

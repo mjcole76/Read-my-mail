@@ -1,10 +1,5 @@
-/** Public page at "/": what the service is, how texting works, opt-out and privacy. */
-export function sitePage({ phoneDisplay = "" } = {}) {
-  const number = phoneDisplay ? `<span style="white-space:nowrap">${phoneDisplay}</span>` : "the Read My Mail number";
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Read My Mail</title>
-<style>
+/** Public pages: "/" (how it works), "/privacy" and "/terms". */
+const STYLE = `<style>
   :root { color-scheme: light dark; --fg:#1d1d1b; --bg:#fbfaf6; --muted:#55524b; --accent:#1f5c4a; }
   @media (prefers-color-scheme: dark) { :root { --fg:#f1efe8; --bg:#171815; --muted:#b9b5aa; --accent:#8fd1b8; } }
   body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.6 system-ui, sans-serif; }
@@ -13,9 +8,24 @@ export function sitePage({ phoneDisplay = "" } = {}) {
   .lede { font-size:1.2rem; color:var(--muted); margin-top:0; }
   .number { font-size:1.6rem; font-weight:700; color:var(--accent); }
   li { margin:.35rem 0; } small { color:var(--muted); }
-</style></head>
+</style>`;
+
+function layout(title, body) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+${STYLE}</head>
 <body><main>
-<h1>Read My Mail</h1>
+${body}
+<p><small><a href="/">Read My Mail</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms and conditions</a> · Source code: <a href="https://github.com/mjcole76/read-my-mail">github.com/mjcole76/read-my-mail</a></small></p>
+</main></body></html>`;
+}
+
+const nowrap = (n) => (n ? `<span style="white-space:nowrap">${n}</span>` : "the Read My Mail number");
+
+export function sitePage({ phoneDisplay = "" } = {}) {
+  const number = nowrap(phoneDisplay);
+  return layout("Read My Mail", `<h1>Read My Mail</h1>
 <p class="lede">A phone line that reads and explains your paper mail, for people who are blind, have low vision, or find reading hard.</p>
 <p class="number">${number}</p>
 
@@ -46,6 +56,57 @@ export function sitePage({ phoneDisplay = "" } = {}) {
 <h2>Important</h2>
 <p>Read My Mail explains what a letter says. It does not give legal, medical or financial advice. Always check anything important with the sender using a phone number you already trust.</p>
 
-<p><small>Read My Mail is an independent project built for the Twilio Voice AI Hackathon. Source code: <a href="https://github.com/mjcole76/read-my-mail">github.com/mjcole76/read-my-mail</a>.</small></p>
-</main></body></html>`;
+<p><small>Read My Mail is an independent project built for the Twilio Voice AI Hackathon.</small></p>
+`);
+}
+
+export function privacyPage() {
+  return layout("Privacy policy · Read My Mail", `<h1>Privacy policy</h1>
+<p class="lede">Read My Mail reads your letters so it can explain them to you. It keeps as little as possible, for as short a time as possible.</p>
+<h2>What we receive</h2>
+<ul>
+  <li>The photos you text to the Read My Mail number, and your phone number.</li>
+  <li>What you say on calls, as text produced by Twilio's speech recognition, while the call is in progress.</li>
+</ul>
+<h2>What we keep, and for how long</h2>
+<ul>
+  <li><strong>Photos are never stored.</strong> Each photo is read once and discarded.</li>
+  <li>The details read from a letter (sender, amounts, dates, numbers, text) and a one-line note about your last call are kept in server memory for up to 24 hours so you can call back, then deleted.</li>
+  <li>Say "forget my letters" on a call, or text DELETE, to remove them immediately.</li>
+  <li>Calls are not recorded by Read My Mail.</li>
+</ul>
+<h2>Who processes your information</h2>
+<ul>
+  <li><strong>Twilio</strong> carries the calls and text messages.</li>
+  <li><strong>Anthropic</strong> (the Claude AI model) reads the photos and produces the spoken replies.</li>
+  <li><strong>Render</strong> hosts the Read My Mail server.</li>
+</ul>
+<p>We do not sell, rent or share your phone number or your letters with anyone for marketing. Mobile opt-in information and phone numbers are never shared with third parties or affiliates for marketing or promotional purposes.</p>
+<h2>Text messages</h2>
+<p>We only text you in reply to messages you send, or when you ask for a summary on a call. Reply STOP to opt out at any time, or HELP for help. Message and data rates may apply.</p>
+<h2>Contact</h2>
+<p>Questions or deletion requests: open an issue at <a href="https://github.com/mjcole76/read-my-mail/issues">github.com/mjcole76/read-my-mail/issues</a>, or text DELETE to the Read My Mail number.</p>`);
+}
+
+export function termsPage({ phoneDisplay = "" } = {}) {
+  const number = nowrap(phoneDisplay);
+  return layout("Terms and conditions · Read My Mail", `<h1>Terms and conditions</h1>
+<p class="lede">By texting or calling ${number} you agree to these terms.</p>
+<h2>The service</h2>
+<p>Read My Mail reads photos of paper mail that you send and explains them on a phone call. It is a free, independent project, provided as is, without guarantees of accuracy or availability.</p>
+<h2>Not advice</h2>
+<p>Read My Mail explains what a letter says. It does not give legal, medical, tax or financial advice. Readings can be wrong, especially from unclear photos. Before acting on anything important, check it with the sender using a phone number you already trust.</p>
+<h2>Text messaging terms</h2>
+<ul>
+  <li><strong>Program:</strong> Read My Mail replies about letters you send.</li>
+  <li><strong>Opt in:</strong> by texting a photo or message to ${number}, or by saying yes to a summary text during a call.</li>
+  <li><strong>Frequency:</strong> varies; only in reply to you, usually one or two messages per letter.</li>
+  <li><strong>Cost:</strong> Message and data rates may apply.</li>
+  <li><strong>Opt out:</strong> reply STOP at any time. You will receive one confirmation and no further messages. Reply HELP for help.</li>
+  <li>Carriers are not liable for delayed or undelivered messages.</li>
+</ul>
+<h2>Acceptable use</h2>
+<p>Send only your own mail or mail you are allowed to share. Do not use the service for anything unlawful.</p>
+<h2>Privacy</h2>
+<p>See the <a href="/privacy">privacy policy</a>.</p>`);
 }
