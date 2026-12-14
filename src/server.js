@@ -93,13 +93,13 @@ export function buildApp({
     if (images.length) {
       for (const url of images) startReading(phone, url);
       answer = images.length > 1
-        ? `Got ${images.length} photos. I'm reading them now. Call this number in a minute and I'll go through them with you.`
-        : "Got your letter. I'm reading it now. Call this number in a minute and I'll go through it with you.";
+        ? `Read My Mail: Got ${images.length} photos. I'm reading them now. Call this number in a minute and I'll go through them with you. Reply STOP to opt out.`
+        : "Read My Mail: Got your letter. I'm reading it now. Call this number in a minute and I'll go through it with you. Reply STOP to opt out.";
     } else if (/\b(forget|delete)\b/i.test(req.body?.Body || "")) {
       store.forget(phone);
-      answer = "Done. I've deleted your letters and notes.";
+      answer = "Read My Mail: Done. I've deleted your letters and notes.";
     } else {
-      answer = "Hi, this is Read My Mail. Text a photo of a letter to this number, then call it, and I'll explain the letter.";
+      answer = "Read My Mail: Text a photo of a letter to this number, then call it, and I'll explain the letter. Reply STOP to opt out.";
     }
     reply.type("text/xml").send(twiml(config.smsRepliesEnabled ? `<Message>${xmlEscape(answer)}</Message>` : ""));
   });

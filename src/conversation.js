@@ -170,7 +170,7 @@ export class CallSession {
         const p = SummaryInput.safeParse(t.input);
         if (!p.success) return { content: "INVALID_INPUT: message must be 1-600 characters", isError: true };
         if (!this.sms) return { content: "Texting is not available on this line.", isError: true };
-        await this.sms(this.phone, p.data.message);
+        await this.sms(this.phone, `Read My Mail: ${p.data.message} Reply STOP to opt out.`);
         this.topics.add("sent a summary text");
         return { content: "Text sent." };
       }

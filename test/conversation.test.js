@@ -64,7 +64,7 @@ test("the text tool is offered only when texting is enabled, and sends the messa
     streams: [{ tools: [{ name: "send_summary_text", input: { message: "City Electric: $84.20 due Dec 20." } }] }, { text: ["Sent."] }],
   });
   await on.s.onPrompt("Text me that");
-  assert.deepEqual(texts, [{ to: "+1", body: "City Electric: $84.20 due Dec 20." }]);
+  assert.deepEqual(texts, [{ to: "+1", body: "Read My Mail: City Electric: $84.20 due Dec 20. Reply STOP to opt out." }]);
 });
 
 test("closing a call leaves a note for next time", async () => {
