@@ -37,9 +37,11 @@ export function buildApp({
         const bytes = await getMedia(mediaUrl);
         const facts = await readLetter(client, bytes, { model: config.model, effort: config.readEffort });
         store.finishLetter(phone, id, { facts });
+        events.add("sms", "letter read", { caller: EventLog.mask(phone), readable: facts.readable, scamRisk: facts.scam_risk });
         return facts;
       } catch (err) {
         app.log.warn({ err: err?.message }, "letter read failed");
+        events.add("sms", "letter read failed", { caller: EventLog.mask(phone), message: String(err?.message || err).slice(0, 200) });
         store.finishLetter(phone, id, { error: "the photo could not be read" });
         return null;
       } finally {
@@ -68,8 +70,13 @@ export function buildApp({
   app.get("/terms", async (req, reply) => reply.type("text/html; charset=utf-8").send(termsPage({ phoneDisplay })));
 
   // Incoming call: greet the caller and hand the call to Conversation Relay.
+  const started = Date.now();
   app.post("/voice", async (req, reply) => {
-    if (!isFromTwilio(config, req)) return reply.code(403).send("forbidden");
+    const signed = isFromTwilio(config, req);
+    events.add(req.body?.CallSid || "unknown", "call webhook", {
+      signatureOk: signed, serverUpForSeconds: Math.round((Date.now() - started) / 1000),
+    });
+    if (!signed) return reply.code(403).send("forbidden");
     const phone = req.body?.From || "unknown";
     const greeting = greetingFor({ letters: store.letters(phone), profile: store.profile(phone) });
     if (req.body?.CallSid) greetings.set(req.body.CallSid, greeting);
@@ -89,7 +96,9 @@ export function buildApp({
 
   // Incoming text: a photo of a letter, or a plain message.
   app.post("/sms", async (req, reply) => {
-    if (!isFromTwilio(config, req)) return reply.code(403).send("forbidden");
+    const signedSms = isFromTwilio(config, req);
+    events.add(req.body?.MessageSid || "sms", "text received", { signatureOk: signedSms, photos: Number(req.body?.NumMedia || 0) });
+    if (!signedSms) return reply.code(403).send("forbidden");
     const phone = req.body?.From || "unknown";
     const n = Number(req.body?.NumMedia || 0);
     const images = [];
@@ -149,8 +158,9 @@ export function buildApp({
           events.add(callId, "relay message", { messageType: msg.type });
         }
       });
-      socket.on("close", () => {
-        events.add(callId, "socket closed");
+      socket.on("error", (err) => events.add(callId, "socket error", { message: String(err?.message || err).slice(0, 200) }));
+      socket.on("close", (code, reason) => {
+        events.add(callId, "socket closed", { code, reason: String(reason || "").slice(0, 200) });
         session?.close();
       });
     });
