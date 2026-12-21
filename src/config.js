@@ -30,5 +30,7 @@ export function loadConfig(env = process.env) {
     echoPromptFiltering: bool(env.ECHO_PROMPT_FILTERING, true),
     letterTtlHours: Number(env.LETTER_TTL_HOURS || 24),
     devToken: env.DEV_TOKEN || "", // enables /dev/* test endpoints when set
+    supportEmail: env.SUPPORT_EMAIL || "", // public support contact shown on the website, terms and privacy pages
+    operatorName: env.OPERATOR_NAME || "", // who runs the service (shown on the website)
   };
 }

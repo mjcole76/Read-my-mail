@@ -22,8 +22,16 @@ ${body}
 }
 
 const nowrap = (n) => (n ? `<span style="white-space:nowrap">${n}</span>` : "the Read My Mail number");
+const esc = (v) => String(v).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
+function contactLine({ supportEmail = "", phoneDisplay = "" } = {}) {
+  const parts = [];
+  if (supportEmail) parts.push(`email <a href="mailto:${esc(supportEmail)}">${esc(supportEmail)}</a>`);
+  if (phoneDisplay) parts.push(`text HELP to ${nowrap(phoneDisplay)}`);
+  parts.push(`open an issue at <a href="https://github.com/mjcole76/read-my-mail/issues">github.com/mjcole76/read-my-mail/issues</a>`);
+  return parts.join(", or ");
+}
 
-export function sitePage({ phoneDisplay = "" } = {}) {
+export function sitePage({ phoneDisplay = "", supportEmail = "", operatorName = "" } = {}) {
   const number = nowrap(phoneDisplay);
   return layout("Read My Mail", `<h1>Read My Mail</h1>
 <p class="lede">A phone line that reads and explains your paper mail, for people who are blind, have low vision, or find reading hard.</p>
@@ -56,11 +64,13 @@ export function sitePage({ phoneDisplay = "" } = {}) {
 <h2>Important</h2>
 <p>Read My Mail explains what a letter says. It does not give legal, medical or financial advice. Always check anything important with the sender using a phone number you already trust.</p>
 
-<p><small>Read My Mail is an independent project built for the Twilio Voice AI Hackathon.</small></p>
+<h2>About</h2>
+<p>Read My Mail is a live service${operatorName ? ` run by ${esc(operatorName)} as a sole proprietor` : ""}, built for the Twilio Voice AI Hackathon. It is free to use.</p>
+<p>Support: ${contactLine({ supportEmail, phoneDisplay })}.</p>
 `);
 }
 
-export function privacyPage() {
+export function privacyPage({ phoneDisplay = "", supportEmail = "", operatorName = "" } = {}) {
   return layout("Privacy policy · Read My Mail", `<h1>Privacy policy</h1>
 <p class="lede">Read My Mail reads your letters so it can explain them to you. It keeps as little as possible, for as short a time as possible.</p>
 <h2>What we receive</h2>
@@ -81,14 +91,16 @@ export function privacyPage() {
   <li><strong>Anthropic</strong> (the Claude AI model) reads the photos and produces the spoken replies.</li>
   <li><strong>Render</strong> hosts the Read My Mail server.</li>
 </ul>
-<p>We do not sell, rent or share your phone number or your letters with anyone for marketing. Mobile opt-in information and phone numbers are never shared with third parties or affiliates for marketing or promotional purposes.</p>
+<p>We do not sell, rent or share your phone number or your letters with anyone for marketing.</p>
+<p><strong>No mobile information will be shared with third parties or affiliates for marketing or promotional purposes.</strong> All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties.</p>
 <h2>Text messages</h2>
 <p>We only text you in reply to messages you send, or when you ask for a summary on a call. Reply STOP to opt out at any time, or HELP for help. Message and data rates may apply.</p>
 <h2>Contact</h2>
-<p>Questions or deletion requests: open an issue at <a href="https://github.com/mjcole76/read-my-mail/issues">github.com/mjcole76/read-my-mail/issues</a>, or text DELETE to the Read My Mail number.</p>`);
+<p>Read My Mail${operatorName ? ` is operated by ${esc(operatorName)}` : ""}. Questions or deletion requests: ${contactLine({ supportEmail, phoneDisplay })}. You can also text DELETE to remove your letters.</p>
+<p><small>Last updated December 21, 2026.</small></p>`);
 }
 
-export function termsPage({ phoneDisplay = "" } = {}) {
+export function termsPage({ phoneDisplay = "", supportEmail = "", operatorName = "" } = {}) {
   const number = nowrap(phoneDisplay);
   return layout("Terms and conditions · Read My Mail", `<h1>Terms and conditions</h1>
 <p class="lede">By texting or calling ${number} you agree to these terms.</p>
@@ -102,11 +114,15 @@ export function termsPage({ phoneDisplay = "" } = {}) {
   <li><strong>Opt in:</strong> by texting a photo or message to ${number}, or by saying yes to a summary text during a call.</li>
   <li><strong>Frequency:</strong> varies; only in reply to you, usually one or two messages per letter.</li>
   <li><strong>Cost:</strong> Message and data rates may apply.</li>
-  <li><strong>Opt out:</strong> reply STOP at any time. You will receive one confirmation and no further messages. Reply HELP for help.</li>
+  <li><strong>Opt out:</strong> reply STOP at any time. You will receive one confirmation and no further messages.</li>
+  <li><strong>Help:</strong> reply HELP, or contact support: ${contactLine({ supportEmail, phoneDisplay })}.</li>
   <li>Carriers are not liable for delayed or undelivered messages.</li>
 </ul>
 <h2>Acceptable use</h2>
 <p>Send only your own mail or mail you are allowed to share. Do not use the service for anything unlawful.</p>
 <h2>Privacy</h2>
-<p>See the <a href="/privacy">privacy policy</a>.</p>`);
+<p>See the <a href="/privacy">privacy policy</a>. No mobile information will be shared with third parties or affiliates for marketing or promotional purposes.</p>
+<h2>Contact</h2>
+<p>Read My Mail${operatorName ? ` is operated by ${esc(operatorName)}` : ""}. ${contactLine({ supportEmail, phoneDisplay })}.</p>
+<p><small>Last updated December 21, 2026.</small></p>`);
 }

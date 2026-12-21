@@ -65,9 +65,10 @@ export function buildApp({
   app.get("/health", async () => ({ ok: true }));
 
   const phoneDisplay = config.twilioNumber.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "1-$1-$2-$3");
-  app.get("/", async (req, reply) => reply.type("text/html; charset=utf-8").send(sitePage({ phoneDisplay })));
-  app.get("/privacy", async (req, reply) => reply.type("text/html; charset=utf-8").send(privacyPage()));
-  app.get("/terms", async (req, reply) => reply.type("text/html; charset=utf-8").send(termsPage({ phoneDisplay })));
+  const pageInfo = { phoneDisplay, supportEmail: config.supportEmail, operatorName: config.operatorName };
+  app.get("/", async (req, reply) => reply.type("text/html; charset=utf-8").send(sitePage(pageInfo)));
+  app.get("/privacy", async (req, reply) => reply.type("text/html; charset=utf-8").send(privacyPage(pageInfo)));
+  app.get("/terms", async (req, reply) => reply.type("text/html; charset=utf-8").send(termsPage(pageInfo)));
 
   // Incoming call: greet the caller and hand the call to Conversation Relay.
   const started = Date.now();

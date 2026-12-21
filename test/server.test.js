@@ -80,8 +80,19 @@ test("privacy and terms pages exist and carry the texting terms", async () => {
   const app = buildApp({ config: testConfig({ twilioNumber: "+18777534934" }), client: fakeClient(), logger: false });
   const privacy = await app.inject({ method: "GET", url: "/privacy" });
   assert.equal(privacy.statusCode, 200);
-  assert.match(privacy.body, /never shared with third parties/);
+  assert.match(privacy.body, /will not be shared with any third parties/);
   const terms = await app.inject({ method: "GET", url: "/terms" });
   assert.equal(terms.statusCode, 200);
   for (const phrase of ["1-877-753-4934", "reply STOP", "Message and data rates may apply", "Not advice"]) assert.ok(terms.body.includes(phrase), phrase);
+});
+
+test("pages show the support contact and operator when configured, with the carrier no-sharing statement", async () => {
+  const app = buildApp({ config: testConfig({ twilioNumber: "+18777534934", supportEmail: "help@example.com", operatorName: "Pat Example" }), client: fakeClient(), logger: false });
+  for (const url of ["/", "/privacy", "/terms"]) {
+    const res = await app.inject({ method: "GET", url });
+    assert.ok(res.body.includes("help@example.com"), `${url} shows the support email`);
+    assert.ok(res.body.includes("Pat Example"), `${url} names the operator`);
+  }
+  const privacy = await app.inject({ method: "GET", url: "/privacy" });
+  assert.match(privacy.body, /No mobile information will be shared with third parties or affiliates for marketing or promotional purposes/);
 });

@@ -71,5 +71,5 @@ export const testConfig = (over = {}) => ({
   port: 0, publicBaseUrl: "https://rmm.example.com", model: "claude-opus-5-5", callEffort: "low", readEffort: "high",
   fastMode: false, twilioAccountSid: "AC123", twilioAuthToken: "secret", twilioNumber: "+15550001111",
   validateSignatures: false, smsRepliesEnabled: false, ttsProvider: "", voice: "", letterTtlHours: 24, devToken: "",
-  interruptSensitivity: "medium", ignoreBackchannel: true, echoPromptFiltering: true, ...over,
+  interruptSensitivity: "medium", ignoreBackchannel: true, echoPromptFiltering: true, supportEmail: "", operatorName: "", ...over,
 });
