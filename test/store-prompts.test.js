@@ -42,3 +42,10 @@ test("caller context carries unreadable parts and says when texting is unavailab
   assert.match(ctx, /the amount due is blurred/);
   assert.match(ctx, /do not offer to send a text/);
 });
+
+test("caller context states today's date with the weekday", async () => {
+  const { todayText } = await import("../src/prompts.js");
+  assert.equal(todayText(new Date("2026-12-27T20:00:00Z")), "Sunday, December 27, 2026");
+  const ctx = callerContext({ letters: [], profile: { calls: 0 }, greeting: "Hi", smsEnabled: false, now: new Date("2026-12-27T20:00:00Z") });
+  assert.match(ctx, /Today is Sunday, December 27, 2026/);
+});

@@ -40,8 +40,14 @@ export function describeLetter(letter, index, total) {
 }
 
 /** Per-call context: the caller's letters, whether they have called before, and the greeting already spoken. */
-export function callerContext({ letters, profile, greeting, smsEnabled }) {
+/** Today's date in US Central time (the line serves US callers), e.g. "Sunday, December 27, 2026". */
+export function todayText(now = new Date()) {
+  return now.toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long", year: "numeric", month: "long", day: "numeric" });
+}
+
+export function callerContext({ letters, profile, greeting, smsEnabled, now = new Date() }) {
   const lines = [
+    `Today is ${todayText(now)}. Use this for anything about how soon a date is; do not work out weekdays yourself.`,
     `You already greeted the caller with: "${greeting}"`,
     profile.calls > 0 ? `Returning caller (${profile.calls} earlier call${profile.calls > 1 ? "s" : ""}). Last time: ${profile.lastCall?.summary || "no notes"}.` : "First-time caller.",
     smsEnabled ? "Texting is available." : "Texting is not available on this line yet: do not offer to send a text.",
