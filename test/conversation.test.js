@@ -117,3 +117,55 @@ test("fast mode falls back to standard speed when it is rate limited", async () 
   assert.equal(client.calls.stream[1].speed, undefined);
   assert.equal(sent.filter((m) => m.token).map((m) => m.token).join(""), "Hi there.");
 });
+
+test("a caller can open a sample letter; its details come back as a tool result", async () => {
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [
+    { text: ["Opening the water bill."], tools: [{ name: "open_sample_letter", input: { sample: "water_bill" } }] },
+    { text: [" It's from Riverside Water Utility."] },
+  ] });
+  const sent = [];
+  const session = new CallSession({ client, store, sms: null, phone: "+1", greeting: "Hi", send: (m) => sent.push(m), log: { error() {} }, config: testConfig() });
+  await session.onPrompt("try a sample");
+  const toolResult = client.calls.stream[1].messages.at(-1).content[0];
+  assert.equal(toolResult.type, "tool_result");
+  assert.match(toolResult.content, /made-up demo letter/);
+  assert.match(toolResult.content, /Riverside Water Utility/);
+  assert.match(toolResult.content, /\$62\.18/);
+  assert.equal(store.letters("+1").length, 0, "samples are not saved as the caller's letters");
+  assert.ok(client.calls.stream[0].tools.some((t) => t.name === "open_sample_letter"));
+});
+
+test("letters that change mid-call are appended as a system message; the system prompt never changes", async () => {
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [{ text: ["Hi."] }, { text: ["Got it."] }, { text: ["Sure."] }] });
+  const session = new CallSession({ client, store, sms: null, phone: "+1", greeting: "Hi", send() {}, log: { error() {} }, config: testConfig() });
+  await session.onPrompt("hello");
+  const id = store.startLetter("+1");
+  store.finishLetter("+1", id, { facts: sampleFacts() });
+  await session.onPrompt("I just sent one");
+  await session.onPrompt("what is it?");
+  const [a, b, c] = client.calls.stream;
+  assert.deepEqual(b.system, a.system);
+  assert.deepEqual(c.system, a.system);
+  assert.equal(b.messages.at(-1).role, "system");
+  assert.match(b.messages.at(-1).content, /Update to the caller's letters/);
+  assert.deepEqual(c.messages.slice(0, b.messages.length), b.messages, "history is append-only");
+  assert.equal(c.messages.filter((m) => m.role === "system").length, 1, "no repeat update when nothing changed");
+});
+
+test("a system update followed by a reply cut off before any words still leaves a valid history", async () => {
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [{ text: ["Hi."] }, { text: ["Got", " it", " now"], delayMs: 30 }, { text: ["Okay."] }] });
+  const session = new CallSession({ client, store, sms: null, phone: "+1", greeting: "Hi", send() {}, log: { error() {} }, config: testConfig() });
+  await session.onPrompt("hello");
+  const id = store.startLetter("+1");
+  store.finishLetter("+1", id, { facts: sampleFacts() });
+  const pending = session.onPrompt("I sent one");
+  await new Promise((r) => setTimeout(r, 5));
+  session.onInterrupt("", {});
+  await pending;
+  await session.onPrompt("sorry, go on");
+  const msgs = client.calls.stream[2].messages;
+  msgs.forEach((m, i) => { if (m.role === "system") assert.equal(msgs[i + 1]?.role, "assistant", "system message is followed by an assistant turn"); });
+});

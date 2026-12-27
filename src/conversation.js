@@ -1,10 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { AGENT_INSTRUCTIONS, callerContext } from "./prompts.js";
+import { AGENT_INSTRUCTIONS, callerContext, describeLetter, lettersContext } from "./prompts.js";
+import { SAMPLE_IDS, sampleLetter } from "./samples.js";
 import { FALLBACK_BETA } from "./letter-reader.js";
 
 const SummaryInput = z.object({ message: z.string().min(1).max(600) });
 const EmptyInput = z.object({}).strict();
+const SampleInput = z.object({ sample: z.enum(SAMPLE_IDS) });
 
 function toolDefs({ smsEnabled }) {
   const tools = [
@@ -14,6 +16,18 @@ function toolDefs({ smsEnabled }) {
       strict: true,
       eager_input_streaming: true,
       input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+    },
+    {
+      name: "open_sample_letter",
+      description: "Open one of the built-in made-up sample letters so the caller can hear how the line works without sending a photo. Returns the letter's details. water_bill: an ordinary utility bill. scam_notice: a scam letter demanding gift cards. insurance_statement: a health insurance explanation of benefits that is not a bill.",
+      strict: true,
+      eager_input_streaming: true,
+      input_schema: {
+        type: "object",
+        properties: { sample: { type: "string", enum: SAMPLE_IDS, description: "Which sample letter to open." } },
+        required: ["sample"],
+        additionalProperties: false,
+      },
     },
     {
       name: "end_call",
@@ -56,22 +70,42 @@ export class CallSession {
     this.fast = overrides.fastMode ?? config.fastMode;
     this.thinking = overrides.thinking ?? config.callThinking ?? "";
     this.messages = [];
+    this.systemBlocks = null; // fixed at the first turn, so the prefix (and Claude's earlier reasoning) stays valid
+    this.lettersShown = null; // the letter context the agent has seen; changes are appended as system messages
     this.current = null; // { stream, spoken }
     this.ended = false;
     this.topics = new Set();
   }
 
   #system() {
-    const ctx = callerContext({
-      letters: this.store.letters(this.phone),
-      profile: this.store.profile(this.phone),
-      greeting: this.greeting,
-      smsEnabled: Boolean(this.config.smsRepliesEnabled && this.sms),
-    });
-    return [
-      { type: "text", text: AGENT_INSTRUCTIONS, cache_control: { type: "ephemeral" } },
-      { type: "text", text: ctx, cache_control: { type: "ephemeral" } },
-    ];
+    if (!this.systemBlocks) {
+      const letters = this.store.letters(this.phone);
+      const ctx = callerContext({
+        letters,
+        profile: this.store.profile(this.phone),
+        greeting: this.greeting,
+        smsEnabled: Boolean(this.config.smsRepliesEnabled && this.sms),
+      });
+      this.lettersShown = lettersContext(letters);
+      this.systemBlocks = [
+        { type: "text", text: AGENT_INSTRUCTIONS, cache_control: { type: "ephemeral" } },
+        { type: "text", text: ctx, cache_control: { type: "ephemeral" } },
+      ];
+    }
+    return this.systemBlocks;
+  }
+
+  /**
+   * After the caller speaks: if their letters changed since the agent last saw them (a photo arrived
+   * mid-call, or they were deleted), append the new state as a system message. The history is only
+   * ever appended to, never rewritten.
+   */
+  #appendLetterUpdate() {
+    if (!this.systemBlocks) return;
+    const now = lettersContext(this.store.letters(this.phone));
+    if (now === this.lettersShown) return;
+    this.lettersShown = now;
+    this.messages.push({ role: "system", content: `Update to the caller's letters (this replaces the earlier letter details):\n${now}` });
   }
 
   #event(type, data) {
@@ -83,7 +117,13 @@ export class CallSession {
     this.#event("caller said", { text });
     this.abortCurrent("caller spoke again before the reply finished");
     await this.waitForLetter(); // a letter texted moments ago may still be being read
+    // A system message must be followed by an assistant turn; if the last reply was cut off before
+    // any words, record that, so the history stays valid and append-only.
+    if (this.messages[this.messages.length - 1]?.role === "system") {
+      this.messages.push({ role: "assistant", content: "[interrupted before speaking]" });
+    }
     this.messages.push({ role: "user", content: text });
+    this.#appendLetterUpdate();
     await this.#runTurn();
   }
 
@@ -211,6 +251,15 @@ export class CallSession {
         this.store.forget(this.phone);
         this.forgotten = true;
         return { content: "All letters and notes for this caller were deleted." };
+      }
+      if (t.name === "open_sample_letter") {
+        const p = SampleInput.safeParse(t.input);
+        if (!p.success) return { content: `INVALID_INPUT: sample must be one of ${SAMPLE_IDS.join(", ")}`, isError: true };
+        const s = sampleLetter(p.data.sample);
+        this.topics.add(`tried the ${s.title.toLowerCase()} sample`);
+        this.#event("sample opened", { sample: s.id });
+        const details = describeLetter({ status: "ready", receivedAt: Date.now(), facts: s.facts }, 0, 1).replace(/^The letter/, "The sample letter");
+        return { content: `Opened the ${s.title.toLowerCase()} sample. It is a made-up demo letter, not the caller's own mail.\n${details}` };
       }
       if (t.name === "end_call") return { content: "Call will end after this reply.", end: true };
       return { content: `Unknown tool ${t.name}`, isError: true };

@@ -96,3 +96,18 @@ test("pages show the support contact and operator when configured, with the carr
   const privacy = await app.inject({ method: "GET", url: "/privacy" });
   assert.match(privacy.body, /No mobile information will be shared with third parties or affiliates for marketing or promotional purposes/);
 });
+
+test("sample letters: the page shows them and each one is served as an image", async () => {
+  const app = buildApp({ config: testConfig(), client: fakeClient(), store: new CallerStore(), logger: false });
+  const home = await app.inject({ method: "GET", url: "/" });
+  assert.match(home.body, /try a sample/);
+  for (const id of ["water_bill", "scam_notice", "insurance_statement"]) {
+    assert.ok(home.body.includes(`/samples/${id}.svg`), id);
+    const res = await app.inject({ method: "GET", url: `/samples/${id}.svg` });
+    assert.equal(res.statusCode, 200);
+    assert.match(res.headers["content-type"], /image\/svg\+xml/);
+    assert.match(res.body, /^<svg/);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/samples/nope.svg" })).statusCode, 404);
+  assert.equal((await app.inject({ method: "GET", url: "/samples/..%2Fpackage.json" })).statusCode, 404);
+});

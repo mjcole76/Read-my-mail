@@ -9,6 +9,7 @@ import { CallSession } from "./conversation.js";
 import { greetingFor } from "./prompts.js";
 import { isFromTwilio, fetchMedia, smsSender, xmlEscape } from "./twilio.js";
 import { sitePage, privacyPage, termsPage } from "./site.js";
+import { sampleLetter } from "./samples.js";
 import { EventLog } from "./events.js";
 
 const twiml = (inner = "") => `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
@@ -67,6 +68,12 @@ export function buildApp({
   const phoneDisplay = config.twilioNumber.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "1-$1-$2-$3");
   const pageInfo = { phoneDisplay, supportEmail: config.supportEmail, operatorName: config.operatorName };
   app.get("/", async (req, reply) => reply.type("text/html; charset=utf-8").send(sitePage(pageInfo)));
+  app.get("/samples/:file", async (req, reply) => {
+    const m = /^([a-z_]+)\.svg$/.exec(req.params.file);
+    const s = m && sampleLetter(m[1]);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    return reply.type("image/svg+xml").header("cache-control", "public, max-age=3600").send(s.svg);
+  });
   app.get("/privacy", async (req, reply) => reply.type("text/html; charset=utf-8").send(privacyPage(pageInfo)));
   app.get("/terms", async (req, reply) => reply.type("text/html; charset=utf-8").send(termsPage(pageInfo)));
 

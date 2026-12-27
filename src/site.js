@@ -1,4 +1,5 @@
 /** Public pages: "/" (how it works), "/privacy" and "/terms". */
+import { allSamples } from "./samples.js";
 const STYLE = `<style>
   :root { color-scheme: light dark; --fg:#1d1d1b; --bg:#fbfaf6; --muted:#55524b; --accent:#1f5c4a; }
   @media (prefers-color-scheme: dark) { :root { --fg:#f1efe8; --bg:#171815; --muted:#b9b5aa; --accent:#8fd1b8; } }
@@ -8,6 +9,9 @@ const STYLE = `<style>
   .lede { font-size:1.2rem; color:var(--muted); margin-top:0; }
   .number { font-size:1.6rem; font-weight:700; color:var(--accent); }
   li { margin:.35rem 0; } small { color:var(--muted); }
+  .samples { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:16px; margin:16px 0; }
+  .samples figure { margin:0; } .samples img { width:100%; height:auto; border:1px solid #d8d4c8; border-radius:6px; background:#fbfaf6; }
+  .samples figcaption { font-size:.95rem; } .samples figcaption span { color:var(--muted); }
 </style>`;
 
 function layout(title, body) {
@@ -44,6 +48,15 @@ export function sitePage({ phoneDisplay = "", supportEmail = "", operatorName = 
   <li>A voice assistant tells you who the letter is from, what it is about, any amount and due date, and what to do next. Ask it anything about the letter, or to read a number again slowly.</li>
 </ol>
 <p>If part of the photo cannot be read, it says so instead of guessing. If a letter shows signs of a scam, it warns you.</p>
+
+<h2>Try it without a letter</h2>
+<p>Call ${number} and say <strong>"try a sample"</strong>. Three made-up letters are built in:</p>
+<div class="samples">
+${allSamples()
+  .map((s) => `  <figure><a href="/samples/${s.id}.svg"><img src="/samples/${s.id}.svg" alt="Sample letter: ${esc(s.title)}" loading="lazy"></a><figcaption><strong>${esc(s.title)}</strong><br><span>${esc(s.blurb)}</span></figcaption></figure>`)
+  .join("\n")}
+</div>
+<p>To try the photo route too, open one of these on a screen, take a photo of it with your phone, and text the photo to ${number}. Then call.</p>
 
 <h2>Text messages</h2>
 <ul>

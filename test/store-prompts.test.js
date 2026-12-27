@@ -24,7 +24,7 @@ test("forget removes letters and call notes", () => {
 
 test("the greeting names the sender, admits a failed read, and welcomes returning callers", () => {
   const s = new CallerStore();
-  assert.match(greetingFor({ letters: [], profile: s.profile("+1") }), /Text a photo/);
+  assert.match(greetingFor({ letters: [], profile: s.profile("+1") }), /Text me a photo.*try a sample/);
   s.finishLetter("+1", s.startLetter("+1"), { facts: sampleFacts() });
   assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /letter from City Electric/);
   s.recordCall("+1", "x");
@@ -48,4 +48,17 @@ test("caller context states today's date with the weekday", async () => {
   assert.equal(todayText(new Date("2026-12-27T20:00:00Z")), "Sunday, December 27, 2026");
   const ctx = callerContext({ letters: [], profile: { calls: 0 }, greeting: "Hi", smsEnabled: false, now: new Date("2026-12-27T20:00:00Z") });
   assert.match(ctx, /Today is Sunday, December 27, 2026/);
+});
+
+test("sample letters: page text and facts agree, and dates move with today", async () => {
+  const { allSamples, sampleLetter } = await import("../src/samples.js");
+  const now = Date.parse("2027-02-08T18:00:00Z");
+  for (const s of allSamples(now)) {
+    for (const a of s.facts.amounts) assert.ok(s.facts.full_text.includes(a.amount), `${s.id}: ${a.amount} is printed`);
+    for (const p of s.facts.phone_numbers) assert.ok(s.facts.full_text.includes(p.number), `${s.id}: ${p.number} is printed`);
+    for (const r of s.facts.reference_numbers) assert.ok(s.facts.full_text.includes(r.value), `${s.id}: ${r.value} is printed`);
+  }
+  assert.equal(sampleLetter("water_bill", now).facts.due_dates[0].date, "February 20, 2027");
+  assert.equal(sampleLetter("scam_notice", now).facts.scam_risk, "high");
+  assert.equal(sampleLetter("nope"), null);
 });
