@@ -51,6 +51,7 @@ export function sitePage({ phoneDisplay = "", supportEmail = "", operatorName = 
   <li><strong>What we send:</strong> a short confirmation that your photo arrived, and summaries of your letters that you asked for (who it is from, the amount, the due date, the number to call). No marketing, ever.</li>
   <li><strong>How often:</strong> only in reply to you, usually one or two messages per letter.</li>
   <li><strong>Opt out:</strong> reply STOP at any time to stop all texts. Reply HELP for help. Message and data rates may apply.</li>
+  <li><strong>Your number stays private:</strong> no mobile information will be shared with third parties or affiliates for marketing or promotional purposes. See the <a href="/privacy">privacy policy</a> and <a href="/terms">terms</a>.</li>
 </ul>
 
 <h2>Privacy</h2>

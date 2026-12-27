@@ -73,7 +73,7 @@ test("the public page explains the service, texting opt-out and privacy, with th
   const res = await app.inject({ method: "GET", url: "/" });
   assert.equal(res.statusCode, 200);
   assert.match(res.headers["content-type"], /text\/html/);
-  for (const phrase of ["1-877-753-4934", "reply STOP", "HELP", "never stored", "Message and data rates may apply"]) assert.ok(res.body.includes(phrase), phrase);
+  for (const phrase of ["1-877-753-4934", "reply STOP", "HELP", "never stored", "Message and data rates may apply", "No mobile information will be shared"]) assert.ok(res.body.includes(phrase) || res.body.includes(phrase.replace("No", "no")), phrase);
 });
 
 test("privacy and terms pages exist and carry the texting terms", async () => {
