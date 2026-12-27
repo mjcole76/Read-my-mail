@@ -105,3 +105,15 @@ test("call model settings can come from config or per-call overrides", async () 
   assert.equal(client.calls.stream[1].output_config.effort, "medium");
   assert.equal(client.calls.stream[1].thinking, undefined);
 });
+
+test("fast mode falls back to standard speed when it is rate limited", async () => {
+  const Anthropic = (await import("@anthropic-ai/sdk")).default;
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [{ error: new Anthropic.RateLimitError(429, {}, "busy", new Headers()) }, { text: ["Hi there."] }] });
+  const sent = [];
+  const session = new CallSession({ client, store, sms: null, phone: "+1", greeting: "Hi", send: (m) => sent.push(m), log: { error() {} }, config: testConfig({ fastMode: true }) });
+  await session.onPrompt("hello");
+  assert.equal(client.calls.stream[0].speed, "fast");
+  assert.equal(client.calls.stream[1].speed, undefined);
+  assert.equal(sent.filter((m) => m.token).map((m) => m.token).join(""), "Hi there.");
+});

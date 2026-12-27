@@ -127,7 +127,7 @@ export class CallSession {
           system: this.#system(),
           tools: toolDefs({ smsEnabled: Boolean(this.config.smsRepliesEnabled && this.sms) }),
           messages: this.messages,
-        });
+        }, this.fast ? { maxRetries: 0 } : undefined); // fast mode: on a 429, fall back at once instead of waiting on retries
         turn.stream = stream;
         let stepText = "";
         stream.on("text", (delta) => {
@@ -140,7 +140,19 @@ export class CallSession {
           turn.spoken += delta;
           this.send({ type: "text", token: delta, last: false });
         });
-        const message = await stream.finalMessage();
+        let message;
+        try {
+          message = await stream.finalMessage();
+        } catch (err) {
+          // Fast mode has its own rate limit. If it is busy, finish the call at standard speed.
+          if (this.fast && !stepText && !turn.aborted && err instanceof Anthropic.RateLimitError) {
+            this.fast = false;
+            this.#event("fast mode busy", { fallback: "standard speed" });
+            step--;
+            continue;
+          }
+          throw err;
+        }
         if (turn.aborted) return;
         if (message.stop_reason === "refusal") {
           this.#say(turn, "Sorry, I can't help with that one. Is there anything else in your letter I can explain?");

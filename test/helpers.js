@@ -17,6 +17,7 @@ export class FakeStream {
     this.aborted = true;
   }
   async finalMessage() {
+    if (this.script.error) throw this.script.error;
     for (const piece of this.script.text || []) {
       await new Promise((r) => setTimeout(r, this.script.delayMs ?? 1));
       if (this.aborted) throw new Anthropic.APIUserAbortError();
