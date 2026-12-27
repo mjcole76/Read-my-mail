@@ -21,7 +21,7 @@ export function loadConfig(env = process.env) {
     twilioAuthToken: env.TWILIO_AUTH_TOKEN || "",
     twilioNumber: env.TWILIO_PHONE_NUMBER || "",
     validateSignatures: bool(env.VALIDATE_TWILIO_SIGNATURE, true),
-    // US carriers block texts from unregistered numbers (A2P 10DLC). Off until registration is approved.
+    // US carriers block texts from unverified numbers (toll-free verification, or A2P 10DLC for local numbers). Off until approved.
     smsRepliesEnabled: bool(env.SMS_REPLIES_ENABLED, false),
     ttsProvider: env.TTS_PROVIDER || "", // empty = Conversation Relay default
     voice: env.TTS_VOICE || "",

@@ -170,8 +170,14 @@ export class CallSession {
         }, this.fast ? { maxRetries: 0 } : undefined); // fast mode: on a 429, fall back at once instead of waiting on retries
         turn.stream = stream;
         let stepText = "";
+        // Text after a tool call continues the same spoken reply: keep a space between the two parts.
+        let joinSpace = Boolean(turn.spoken) && !/\s$/.test(turn.spoken);
         stream.on("text", (delta) => {
           if (turn.aborted) return;
+          if (joinSpace) {
+            joinSpace = false;
+            if (!/^\s/.test(delta)) delta = ` ${delta}`;
+          }
           if (turn.firstTokenMs === null) {
             turn.firstTokenMs = Date.now() - turn.started;
             this.#event("first words", { ms: turn.firstTokenMs, model: this.model });

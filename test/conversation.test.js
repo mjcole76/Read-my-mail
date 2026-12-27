@@ -122,11 +122,13 @@ test("a caller can open a sample letter; its details come back as a tool result"
   const store = new CallerStore();
   const client = fakeClient({ streams: [
     { text: ["Opening the water bill."], tools: [{ name: "open_sample_letter", input: { sample: "water_bill" } }] },
-    { text: [" It's from Riverside Water Utility."] },
+    { text: ["It's from Riverside Water Utility."] },
   ] });
   const sent = [];
   const session = new CallSession({ client, store, sms: null, phone: "+1", greeting: "Hi", send: (m) => sent.push(m), log: { error() {} }, config: testConfig() });
   await session.onPrompt("try a sample");
+  const spoken = sent.filter((m) => m.type === "text").map((m) => m.token).join("");
+  assert.equal(spoken, "Opening the water bill. It's from Riverside Water Utility.");
   const toolResult = client.calls.stream[1].messages.at(-1).content[0];
   assert.equal(toolResult.type, "tool_result");
   assert.match(toolResult.content, /made-up demo letter/);
