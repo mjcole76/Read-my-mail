@@ -10,6 +10,9 @@ export function loadConfig(env = process.env) {
     publicBaseUrl, // e.g. https://read-my-mail.onrender.com (Twilio needs it for signatures and the WebSocket URL)
     model: env.CLAUDE_MODEL || "claude-opus-5-5",
     callModel: env.CALL_MODEL || "", // model for live-call replies; empty = same as CLAUDE_MODEL
+    // Optional thinking mode for call replies, e.g. "between_tools" (thinking off) on Claude Sonnet 5.5.
+    // Empty = the model's default (Claude Opus 5.5 always thinks; effort controls how much).
+    callThinking: env.CALL_THINKING || "",
     // Effort for the live call: low keeps the first spoken word quick. Reading letters uses high.
     callEffort: env.CALL_EFFORT || "low",
     readEffort: env.READ_EFFORT || "high",

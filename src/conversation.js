@@ -48,8 +48,13 @@ function toolDefs({ smsEnabled }) {
  * the text the caller actually heard, so an interruption truncates them to what was spoken.
  */
 export class CallSession {
-  constructor({ client, config, store, sms, phone, greeting, waitForLetter = async () => {}, send, log = console, events = null, callId = "call" }) {
+  constructor({ client, config, store, sms, phone, greeting, waitForLetter = async () => {}, send, log = console, events = null, callId = "call", overrides = {} }) {
     Object.assign(this, { client, config, store, sms, phone, greeting, waitForLetter, send, log, events, callId });
+    // Model settings for this call: the app's config, optionally overridden (test endpoint only).
+    this.model = overrides.model || config.callModel || config.model;
+    this.effort = overrides.effort || config.callEffort;
+    this.fast = overrides.fastMode ?? config.fastMode;
+    this.thinking = overrides.thinking ?? config.callThinking ?? "";
     this.messages = [];
     this.current = null; // { stream, spoken }
     this.ended = false;
@@ -112,12 +117,13 @@ export class CallSession {
     try {
       for (let step = 0; step < 4; step++) {
         const stream = this.client.beta.messages.stream({
-          model: this.config.callModel || this.config.model,
+          model: this.model,
           max_tokens: 16000,
           betas: [FALLBACK_BETA],
           fallbacks: "default",
-          output_config: { effort: this.config.callEffort },
-          ...(this.config.fastMode ? { speed: "fast" } : {}),
+          output_config: { effort: this.effort },
+          ...(this.fast ? { speed: "fast" } : {}),
+          ...(this.thinking ? { thinking: { type: this.thinking } } : {}),
           system: this.#system(),
           tools: toolDefs({ smsEnabled: Boolean(this.config.smsRepliesEnabled && this.sms) }),
           messages: this.messages,
@@ -128,7 +134,7 @@ export class CallSession {
           if (turn.aborted) return;
           if (turn.firstTokenMs === null) {
             turn.firstTokenMs = Date.now() - turn.started;
-            this.#event("first words", { ms: turn.firstTokenMs, model: this.config.callModel || this.config.model });
+            this.#event("first words", { ms: turn.firstTokenMs, model: this.model });
           }
           stepText += delta;
           turn.spoken += delta;

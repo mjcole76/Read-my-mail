@@ -91,3 +91,17 @@ test("the call log records what was said, first-word timing and why a reply stop
   assert.equal(events.list().find((e) => e.type === "interrupted").durationUntilInterruptMs, 400);
   assert.equal(EventLog.mask("+15551234567"), "…4567");
 });
+
+test("call model settings can come from config or per-call overrides", async () => {
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [{ text: ["Hi."] }, { text: ["Hi."] }] });
+  const base = { client, store, sms: null, phone: "+1", greeting: "Hi", send() {}, log: { error() {} } };
+  await new CallSession({ ...base, config: testConfig({ callModel: "claude-sonnet-5-5", callThinking: "between_tools" }) }).onPrompt("hello");
+  assert.equal(client.calls.stream[0].model, "claude-sonnet-5-5");
+  assert.deepEqual(client.calls.stream[0].thinking, { type: "between_tools" });
+  await new CallSession({ ...base, config: testConfig(), overrides: { fastMode: true, effort: "medium" } }).onPrompt("hello");
+  assert.equal(client.calls.stream[1].model, "claude-opus-5-5");
+  assert.equal(client.calls.stream[1].speed, "fast");
+  assert.equal(client.calls.stream[1].output_config.effort, "medium");
+  assert.equal(client.calls.stream[1].thinking, undefined);
+});

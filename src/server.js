@@ -196,8 +196,15 @@ export function buildApp({
       let buf = "";
       let first = null;
       let started = 0;
+      const o = req.body?.overrides || {};
+      const overrides = {
+        ...(typeof o.model === "string" ? { model: o.model } : {}),
+        ...(typeof o.effort === "string" ? { effort: o.effort } : {}),
+        ...(typeof o.fastMode === "boolean" ? { fastMode: o.fastMode } : {}),
+        ...(typeof o.thinking === "string" ? { thinking: o.thinking } : {}),
+      };
       const session = new CallSession({
-        client, config, store, sms: null, phone, greeting, log: app.log,
+        client, config, store, sms: null, phone, greeting, log: app.log, overrides,
         send: (m) => {
           if (m.type === "text" && m.token && first === null) first = Date.now() - started;
           if (m.type === "text") buf += m.token;
