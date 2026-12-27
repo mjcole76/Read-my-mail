@@ -169,3 +169,15 @@ test("a system update followed by a reply cut off before any words still leaves 
   const msgs = client.calls.stream[2].messages;
   msgs.forEach((m, i) => { if (m.role === "system") assert.equal(msgs[i + 1]?.role, "assistant", "system message is followed by an assistant turn"); });
 });
+
+test("if the agent hangs up without a goodbye, the line still says one", async () => {
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [{ text: [], tools: [{ name: "end_call" }] }] });
+  const sent = [];
+  const session = new CallSession({ client, store, sms: null, phone: "+1", greeting: "Hi", send: (m) => sent.push(m), log: { error() {} }, config: testConfig() });
+  await session.onPrompt("bye");
+  const spoken = sent.filter((m) => m.type === "text").map((m) => m.token).join("");
+  assert.equal(spoken, "Take care. Goodbye!");
+  assert.equal(sent.at(-1).type, "end");
+  assert.equal(client.calls.stream.length, 1, "nothing is generated after end_call");
+});

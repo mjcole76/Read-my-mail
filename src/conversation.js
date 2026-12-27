@@ -225,6 +225,7 @@ export class CallSession {
       if (this.current === turn) this.current = null;
     }
     if (turn.aborted) return;
+    if (endAfter && !turn.spoken.trim()) this.#say(turn, "Take care. Goodbye!"); // never hang up in silence
     this.#event("reply done", { ms: Date.now() - turn.started, firstWordsMs: turn.firstTokenMs, text: turn.spoken });
     this.send({ type: "text", token: "", last: true });
     if (endAfter) this.end("caller finished");

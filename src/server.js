@@ -211,7 +211,7 @@ export function buildApp({
         ...(typeof o.thinking === "string" ? { thinking: o.thinking } : {}),
       };
       const session = new CallSession({
-        client, config, store, sms: null, phone, greeting, log: app.log, overrides,
+        client, config, store, sms: null, phone, greeting, log: app.log, overrides, events, callId: `dev-${Date.now().toString(36)}`,
         send: (m) => {
           if (m.type === "text" && m.token && first === null) first = Date.now() - started;
           if (m.type === "text") buf += m.token;
