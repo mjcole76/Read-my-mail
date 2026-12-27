@@ -35,11 +35,12 @@ function contactLine({ supportEmail = "", phoneDisplay = "" } = {}) {
   return parts.join(", or ");
 }
 
-export function sitePage({ phoneDisplay = "", supportEmail = "", operatorName = "" } = {}) {
+export function sitePage({ phoneDisplay = "", phoneE164 = "", supportEmail = "", operatorName = "" } = {}) {
   const number = nowrap(phoneDisplay);
+  const callLink = /^\+\d{8,15}$/.test(phoneE164) && phoneDisplay ? `<a href="tel:${phoneE164}" style="color:inherit">${number}</a>` : number;
   return layout("Read My Mail", `<h1>Read My Mail</h1>
 <p class="lede">A phone line that reads and explains your paper mail, for people who are blind, have low vision, or find reading hard.</p>
-<p class="number">${number}</p>
+<p class="number">${callLink}</p>
 
 <h2>How it works</h2>
 <ol>

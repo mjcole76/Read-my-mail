@@ -66,7 +66,7 @@ export function buildApp({
   app.get("/health", async () => ({ ok: true }));
 
   const phoneDisplay = config.twilioNumber.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "1-$1-$2-$3");
-  const pageInfo = { phoneDisplay, supportEmail: config.supportEmail, operatorName: config.operatorName };
+  const pageInfo = { phoneDisplay, phoneE164: config.twilioNumber, supportEmail: config.supportEmail, operatorName: config.operatorName };
   app.get("/", async (req, reply) => reply.type("text/html; charset=utf-8").send(sitePage(pageInfo)));
   app.get("/samples/:file", async (req, reply) => {
     const m = /^([a-z_]+)\.svg$/.exec(req.params.file);

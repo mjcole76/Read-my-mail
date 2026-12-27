@@ -101,6 +101,7 @@ test("sample letters: the page shows them and each one is served as an image", a
   const app = buildApp({ config: testConfig(), client: fakeClient(), store: new CallerStore(), logger: false });
   const home = await app.inject({ method: "GET", url: "/" });
   assert.match(home.body, /try a sample/);
+  assert.match(home.body, /href="tel:\+15550001111"/, "the number is tap-to-call");
   for (const id of ["water_bill", "scam_notice", "insurance_statement"]) {
     assert.ok(home.body.includes(`/samples/${id}.svg`), id);
     const res = await app.inject({ method: "GET", url: `/samples/${id}.svg` });
