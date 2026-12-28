@@ -112,3 +112,31 @@ test("sample letters: the page shows them and each one is served as an image", a
   assert.equal((await app.inject({ method: "GET", url: "/samples/nope.svg" })).statusCode, 404);
   assert.equal((await app.inject({ method: "GET", url: "/samples/..%2Fpackage.json" })).statusCode, 404);
 });
+
+test("a caller waiting on the line hears about their letter as soon as it is read, without speaking first", async () => {
+  const facts = sampleFacts({ sender: "County Tax Office" });
+  let releasePhoto;
+  const photoArrives = new Promise((r) => { releasePhoto = r; });
+  const image = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#fff" } }).jpeg().toBuffer();
+  const client = fakeClient({
+    created: [{ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(facts) }] }],
+    streams: [{ text: ["I've read it. ", "It's from County Tax Office."] }],
+  });
+  const store = new CallerStore();
+  const app = buildApp({ config: testConfig(), client, store, getMedia: async () => { await photoArrives; return image; }, logger: false });
+  await app.ready();
+  await app.inject({ method: "POST", url: "/sms", headers: formHeaders, payload: form({ From: "+1666", NumMedia: "1", MediaUrl0: "https://api.twilio.com/m/2", MediaContentType0: "image/jpeg" }) });
+  const voice = await app.inject({ method: "POST", url: "/voice", headers: formHeaders, payload: form({ From: "+1666", CallSid: "CA77" }) });
+  assert.match(voice.body, /reading the letter/);
+  const ws = await app.injectWS("/ws");
+  const got = [];
+  const done = new Promise((resolve) => ws.on("message", (d) => { const m = JSON.parse(d); got.push(m); if (m.last) resolve(); }));
+  ws.send(JSON.stringify({ type: "setup", callSid: "CA77", from: "+1666", customParameters: { caller: "+1666" } }));
+  await new Promise((r) => setTimeout(r, 20));
+  releasePhoto();
+  await done;
+  assert.equal(got.map((m) => m.token).join(""), "I've read it. It's from County Tax Office.");
+  assert.match(client.calls.stream[0].messages.at(-1).content, /Line event, not words from the caller/);
+  ws.terminate();
+  await app.close();
+});

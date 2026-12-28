@@ -183,3 +183,16 @@ test("if the agent hangs up without a goodbye, the line still says one", async (
   assert.equal(sent.at(-1).type, "end");
   assert.equal(client.calls.stream.length, 1, "nothing is generated after end_call");
 });
+
+test("a letter that is ready while the caller is speaking does not start a second reply", async () => {
+  const store = new CallerStore();
+  const client = fakeClient({ streams: [{ text: ["Okay."] }] });
+  let release;
+  const session = new CallSession({ client, store, sms: null, phone: "+1", greeting: "Hi", send() {}, log: { error() {} }, config: testConfig(),
+    waitForLetter: () => new Promise((r) => { release = r; }) });
+  const pending = session.onPrompt("is it ready?");
+  await session.onLetterReady();
+  release();
+  await pending;
+  assert.equal(client.calls.stream.length, 1, "only the caller's turn produced a reply");
+});

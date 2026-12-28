@@ -29,6 +29,12 @@ export function buildApp({
 
   const pending = new Map(); // phone -> promise of the letter being read
   const greetings = new Map(); // callSid -> greeting already spoken
+  const liveCalls = new Map(); // phone -> Set of CallSessions on the line now
+
+  /** Lets callers on the line know as soon as their letter is ready, instead of waiting for them to speak. */
+  const announceLetter = (phone) => {
+    for (const s of liveCalls.get(phone) || []) s.onLetterReady().catch((err) => app.log.warn({ err: err?.message }, "announce failed"));
+  };
 
   /** Reads a texted photo in the background; the caller can phone in while it runs. */
   function startReading(phone, mediaUrl) {
@@ -47,6 +53,7 @@ export function buildApp({
         return null;
       } finally {
         if (pending.get(phone) === job) pending.delete(phone);
+        announceLetter(phone);
       }
     })();
     pending.set(phone, job);
@@ -154,6 +161,17 @@ export function buildApp({
             client, config, store, sms, phone, greeting, send, log: app.log, events, callId,
             waitForLetter: () => waitFor(phone),
           });
+          if (!liveCalls.has(phone)) liveCalls.set(phone, new Set());
+          liveCalls.get(phone).add(session);
+          const live = session;
+          socket.once("close", () => {
+            liveCalls.get(phone)?.delete(live);
+            if (!liveCalls.get(phone)?.size) liveCalls.delete(phone);
+          });
+          // The greeting promised "I'm reading your letter", but it finished before the socket opened.
+          if (/reading the letter/.test(greeting) && !store.letters(phone).some((l) => l.status === "reading")) {
+            session.onLetterReady().catch((err) => app.log.warn({ err: err?.message }, "announce failed"));
+          }
         } else if (msg.type === "prompt" && session) {
           await session.onPrompt(msg.voicePrompt);
         } else if (msg.type === "interrupt" && session) {

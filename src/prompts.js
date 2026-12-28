@@ -72,7 +72,7 @@ export function greetingFor({ letters, profile }) {
   // Ends with a question, not a phrase to repeat: Twilio's echo filter drops caller words that match
   // what the agent just said, so "just say 'try a sample'" made an immediate "try a sample" vanish.
   if (!latest) return `${hello} Text me a photo of a letter, and I'll read it to you. Or would you like to hear an example first?`;
-  if (latest.status === "reading") return `${hello} I'm reading the letter you just sent. Give me a moment.`;
+  if (latest.status === "reading") return `${hello} I'm reading the letter you just sent. It takes a few seconds, and I'll tell you as soon as it's ready.`;
   if (latest.status === "failed") return `${hello} I couldn't read the photo you sent. Could you try another one?`;
   const from = latest.facts.sender ? ` from ${latest.facts.sender}` : "";
   if (latest.facts.scam_risk === "high") {

@@ -75,6 +75,7 @@ export class CallSession {
     this.current = null; // { stream, spoken }
     this.ended = false;
     this.topics = new Set();
+    this.promptsInFlight = 0; // caller turns being handled (including waiting for a letter)
   }
 
   #system() {
@@ -116,13 +117,38 @@ export class CallSession {
     if (this.ended || !text?.trim()) return;
     this.#event("caller said", { text });
     this.abortCurrent("caller spoke again before the reply finished");
-    await this.waitForLetter(); // a letter texted moments ago may still be being read
+    this.promptsInFlight++;
+    try {
+      await this.waitForLetter(); // a letter texted moments ago may still be being read
+    } finally {
+      this.promptsInFlight--;
+    }
+    if (this.ended) return;
     // A system message must be followed by an assistant turn; if the last reply was cut off before
     // any words, record that, so the history stays valid and append-only.
     if (this.messages[this.messages.length - 1]?.role === "system") {
       this.messages.push({ role: "assistant", content: "[interrupted before speaking]" });
     }
     this.messages.push({ role: "user", content: text });
+    this.#appendLetterUpdate();
+    await this.#runTurn();
+  }
+
+  /**
+   * A letter for this caller finished reading (or failed) while they are on the line. If the line is
+   * quiet, speak up instead of leaving them waiting in silence; if a reply is already under way or the
+   * caller is speaking, the next reply picks up the change anyway.
+   */
+  async onLetterReady() {
+    if (this.ended || this.current || this.promptsInFlight > 0) return;
+    this.#event("letter ready during call", {});
+    if (this.messages[this.messages.length - 1]?.role === "system") {
+      this.messages.push({ role: "assistant", content: "[interrupted before speaking]" });
+    }
+    this.messages.push({
+      role: "user",
+      content: "[Line event, not words from the caller: they are waiting on the line, and the letter they sent has just finished being read. Tell them now, briefly, what it is and the most important thing in it (a scam warning first, if there is one), then ask what they would like to know.]",
+    });
     this.#appendLetterUpdate();
     await this.#runTurn();
   }
