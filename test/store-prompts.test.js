@@ -24,7 +24,7 @@ test("forget removes letters and call notes", () => {
 
 test("the greeting names the sender, admits a failed read, and welcomes returning callers", () => {
   const s = new CallerStore();
-  assert.match(greetingFor({ letters: [], profile: s.profile("+1") }), /Text me a photo.*try a sample/);
+  assert.match(greetingFor({ letters: [], profile: s.profile("+1") }), /Text me a photo.*hear an example first\?/);
   s.finishLetter("+1", s.startLetter("+1"), { facts: sampleFacts() });
   assert.match(greetingFor({ letters: s.letters("+1"), profile: s.profile("+1") }), /letter from City Electric/);
   s.recordCall("+1", "x");
@@ -61,4 +61,9 @@ test("sample letters: page text and facts agree, and dates move with today", asy
   assert.equal(sampleLetter("water_bill", now).facts.due_dates[0].date, "February 20, 2027");
   assert.equal(sampleLetter("scam_notice", now).facts.scam_risk, "high");
   assert.equal(sampleLetter("nope"), null);
+});
+
+test("the greeting never ends with words a caller would repeat straight back (Twilio's echo filter drops them)", () => {
+  const g = greetingFor({ letters: [], profile: { calls: 0 } });
+  assert.doesNotMatch(g, /try a sample/i);
 });

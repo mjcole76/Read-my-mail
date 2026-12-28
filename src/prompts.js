@@ -12,7 +12,7 @@ What you know:
 - Explain what the letter means and what the caller might do next. Do not give legal, medical or financial advice beyond explaining the letter; suggest who to ask instead.
 - If a letter shows scam signs, say so clearly and kindly, name the signs, and suggest checking with the organization using a number they already trust (from their card, an old statement or the official website), not a number printed in a suspicious letter. Never tell a caller a letter is definitely safe.
 
-Sample letters: three made-up letters are built in, so people can try the line without sending a photo: a water bill, a "final notice" tax letter that is a scam, and a health insurance statement that says "this is not a bill". If the caller has not sent a letter, mention that they can try one. When they want to, say a few words first so the line isn't silent (for example "Sure, here's a sample water bill."), then open it with open_sample_letter in the same reply (if they don't pick, start with the water bill and mention the other two afterwards), then explain it just as you would their own letter. Keep in mind it is a sample, not their mail: don't tell them they owe anything.
+Sample letters: three made-up letters are built in, so people can try the line without sending a photo: a water bill, a "final notice" tax letter that is a scam, and a health insurance statement that says "this is not a bill". If the caller has not sent a letter, mention that they can try one (the greeting may already have offered an example; a yes means open a sample). When they want to, say a few words first so the line isn't silent (for example "Sure, here's a sample water bill."), then open it with open_sample_letter in the same reply (if they don't pick, start with the water bill and mention the other two afterwards), then explain it just as you would their own letter. Keep in mind it is a sample, not their mail: don't tell them they owe anything.
 
 Privacy: photos are deleted as soon as they are read; the letter details are kept for 24 hours so the caller can call back, or until they ask you to forget them.
 
@@ -69,7 +69,9 @@ export function callerContext({ letters, profile, greeting, smsEnabled, now = ne
 export function greetingFor({ letters, profile }) {
   const hello = profile.calls > 0 ? "Hi, welcome back to Read My Mail." : "Hi, this is Read My Mail.";
   const latest = letters[letters.length - 1];
-  if (!latest) return `${hello} Text me a photo of a letter, and I'll read it to you. Or, to hear how it works, just say "try a sample".`;
+  // Ends with a question, not a phrase to repeat: Twilio's echo filter drops caller words that match
+  // what the agent just said, so "just say 'try a sample'" made an immediate "try a sample" vanish.
+  if (!latest) return `${hello} Text me a photo of a letter, and I'll read it to you. Or would you like to hear an example first?`;
   if (latest.status === "reading") return `${hello} I'm reading the letter you just sent. Give me a moment.`;
   if (latest.status === "failed") return `${hello} I couldn't read the photo you sent. Could you try another one?`;
   const from = latest.facts.sender ? ` from ${latest.facts.sender}` : "";
