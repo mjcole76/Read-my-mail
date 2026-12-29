@@ -33,3 +33,15 @@ test("a refused or garbled reading is an error, never empty facts", async () => 
   const garbled = fakeClient({ created: [{ stop_reason: "end_turn", content: [{ type: "text", text: "{not json" }] }] });
   await assert.rejects(readLetter(garbled, await photo(100, 100), { model: "m" }), LetterReadError);
 });
+
+test("fast reading asks for fast mode, and falls back to standard speed if fast mode is busy", async () => {
+  const Anthropic = (await import("@anthropic-ai/sdk")).default;
+  const sharp = (await import("sharp")).default;
+  const image = await sharp({ create: { width: 400, height: 500, channels: 3, background: "#fff" } }).jpeg().toBuffer();
+  const ok = { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(sampleFacts()) }] };
+  const client = fakeClient({ created: [new Anthropic.RateLimitError(429, {}, "busy", new Headers()), ok] });
+  const facts = await readLetter(client, image, { model: "claude-opus-5-5", fast: true });
+  assert.equal(facts.sender, sampleFacts().sender);
+  assert.equal(client.calls.create[0].speed, "fast");
+  assert.equal(client.calls.create[1].speed, undefined);
+});

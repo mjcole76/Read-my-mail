@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -68,15 +69,28 @@ export async function prepareImage(bytes) {
 
 export class LetterReadError extends Error {}
 
+/** Fast mode has its own rate limit; if it is busy, read the letter at standard speed instead. */
+async function createWithFastFallback(client, fast, params) {
+  if (!fast) return client.beta.messages.create(params);
+  try {
+    return await client.beta.messages.create(params, { maxRetries: 0 });
+  } catch (err) {
+    if (!(err instanceof Anthropic.RateLimitError)) throw err;
+    const { speed, ...standard } = params;
+    return client.beta.messages.create(standard);
+  }
+}
+
 /** Reads one letter photo and returns the extracted facts (LETTER_SCHEMA). */
-export async function readLetter(client, imageBytes, { model, effort = "high" } = {}) {
+export async function readLetter(client, imageBytes, { model, effort = "high", fast = false } = {}) {
   const image = await prepareImage(imageBytes);
-  const response = await client.beta.messages.create({
+  const response = await createWithFastFallback(client, fast, {
     model,
     max_tokens: 16000,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     output_config: { effort, format: { type: "json_schema", schema: LETTER_SCHEMA } },
+    ...(fast ? { speed: "fast" } : {}),
     messages: [
       {
         role: "user",

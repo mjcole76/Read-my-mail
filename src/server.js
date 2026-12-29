@@ -42,7 +42,7 @@ export function buildApp({
     const job = (async () => {
       try {
         const bytes = await getMedia(mediaUrl);
-        const facts = await readLetter(client, bytes, { model: config.model, effort: config.readEffort });
+        const facts = await readLetter(client, bytes, { model: config.model, effort: config.readEffort, fast: config.readFastMode });
         store.finishLetter(phone, id, { facts });
         events.add("sms", "letter read", { caller: EventLog.mask(phone), readable: facts.readable, scamRisk: facts.scam_risk });
         return facts;
@@ -201,9 +201,11 @@ export function buildApp({
       const phone = req.body?.phone || "+10000000000";
       const id = store.startLetter(phone);
       try {
-        const facts = await readLetter(client, Buffer.from(req.body.imageBase64, "base64"), { model: config.model, effort: config.readEffort });
+        const fast = typeof req.body?.fastMode === "boolean" ? req.body.fastMode : config.readFastMode;
+        const started = Date.now();
+        const facts = await readLetter(client, Buffer.from(req.body.imageBase64, "base64"), { model: config.model, effort: config.readEffort, fast });
         store.finishLetter(phone, id, { facts });
-        return { facts };
+        return { facts, ms: Date.now() - started, fast };
       } catch (err) {
         store.finishLetter(phone, id, { error: err.message });
         return reply.code(422).send({ error: err.message });

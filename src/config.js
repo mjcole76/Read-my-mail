@@ -16,7 +16,8 @@ export function loadConfig(env = process.env) {
     // Effort for the live call: low keeps the first spoken word quick. Reading letters uses high.
     callEffort: env.CALL_EFFORT || "low",
     readEffort: env.READ_EFFORT || "high",
-    fastMode: bool(env.CLAUDE_FAST_MODE, false), // premium-priced faster output; off unless chosen
+    fastMode: bool(env.CLAUDE_FAST_MODE, false), // premium-priced faster output for call replies; off unless chosen
+    readFastMode: bool(env.CLAUDE_READ_FAST_MODE, false), // the same for reading photos
     twilioAccountSid: env.TWILIO_ACCOUNT_SID || "",
     twilioAuthToken: env.TWILIO_AUTH_TOKEN || "",
     twilioNumber: env.TWILIO_PHONE_NUMBER || "",
