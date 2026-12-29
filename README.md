@@ -80,8 +80,11 @@ Send the token in the `x-dev-token` header.
 
 `eval/run.sh <url>` runs the messy-photo check: eleven realistic bad photos (tilted, dim, a thumb over
 the amount, cut off, blurry, tiny, upside down, creased) of two fictional letters, scored so that a wrong
-or invented number, or a missed scam, counts as a failure. Last run: no wrong or invented numbers and
-no missed scams across all eleven; where a number was hidden, the agent said so and asked for a new photo.
+or invented number, or a missed scam, counts as a failure. Latest runs (December 29, all eleven photos read twice, once at standard speed
+and once in fast mode): no invented numbers and no missed scams; where a number was hidden, the reader
+said so and asked for a new photo. One digit was misread once: the phone number on the low-resolution
+photo came back as 1-800-555-9199 instead of 0199 in the standard-speed run (read correctly in fast
+mode and in earlier runs). Fast mode read photos in a median of 4.8 seconds against 10.7.
 
 ## Environment variables
 

@@ -40,7 +40,7 @@ five, ... zero one nine nine."
 **Audio (live):** "I can see the bill is from Riverside Water, but the amount due is covered in the
 photo, so I don't want to guess. Could you send another photo?"
 
-**Caption:** "Messy-photo test: 11 bad photos, 0 invented numbers."
+**Caption:** "Messy-photo test: 11 bad photos, no invented numbers." [confirm against the latest run]
 
 ## 1:35-2:00 How it works
 

@@ -66,7 +66,9 @@ answer "so do I have to pay this?" A phone call can.
 
 ## Accomplishments
 
-- On the messy-photo test: no wrong or invented numbers and no missed scams across all eleven photos.
+- On the messy-photo test: no invented numbers and no missed scams across eleven bad photos; hidden
+  numbers were reported as unreadable. [Update after the next run: one digit on the low-resolution
+  photo was misread once in 22 reads.]
 - A real, always-on phone line anyone can call, with sample letters so no setup is needed.
 - [A quote from a tester who is blind, has low vision, or finds letters hard, if you have one.]
 
